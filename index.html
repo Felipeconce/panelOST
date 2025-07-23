@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel de Tareas</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link rel="stylesheet" href="Style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    <!-- Eliminado el bloque <style> para que solo se use Style.css -->
+</head>
+
+<body>
+    <div id="password-screen" class="password-screen">
+        <div class="password-modal">
+            <h2>Acceso Requerido</h2>
+            <input type="password" id="password-input" placeholder="Ingresa la clave de acceso" autocomplete="off">
+            <p id="password-error" class="password-error" style="display: none;">Clave incorrecta. Intenta de nuevo.</p>
+            <button id="access-button">Acceder</button>
+        </div>
+    </div>
+
+    <div class="app-container" style="display: none;">
+
+        <div class="segmentadores">
+            <button class="btn-segmentador" data-responsable="Todos" aria-label="Mostrar todas las tareas">
+                <div class="segmentador-contenido">
+                    <div class="segmentador-textos">
+                        <span>Todos <span class="contador" id="cont-todos"></span></span>
+                        <div class="mini-barra-y-porcentaje">
+                            <div class="mini-barra-externa"><div class="mini-barra-interna" id="mini-barra-todos"></div></div>
+                            <span class="mini-porcentaje" id="mini-porcentaje-todos"></span>
+                        </div>
+                    </div>
+                </div>
+            </button>
+            <button class="btn-segmentador" data-responsable="Daniel Escobar" aria-label="Filtrar tareas de Daniel Escobar">
+                <div class="segmentador-contenido">
+                    <img src="img/daniel.png" alt="Daniel Escobar" class="avatar-segmentador">
+                    <div class="segmentador-textos">
+                        <span><span class="nombre-segmentador">Daniel Escobar</span> <span class="contador" id="cont-daniel"></span></span>
+                        <div class="mini-barra-y-porcentaje">
+                            <div class="mini-barra-externa"><div class="mini-barra-interna" id="mini-barra-daniel"></div></div>
+                            <span class="mini-porcentaje" id="mini-porcentaje-daniel"></span>
+                        </div>
+                    </div>
+                </div>
+            </button>
+            <button class="btn-segmentador" data-responsable="Javiera Follert" aria-label="Filtrar tareas de Javiera Follert">
+                <div class="segmentador-contenido">
+                    <img src="img/javiera.png" alt="Javiera Follert" class="avatar-segmentador">
+                    <div class="segmentador-textos">
+                        <span><span class="nombre-segmentador">Javiera Follert</span> <span class="contador" id="cont-javiera"></span></span>
+                        <div class="mini-barra-y-porcentaje">
+                            <div class="mini-barra-externa"><div class="mini-barra-interna" id="mini-barra-javiera"></div></div>
+                            <span class="mini-porcentaje" id="mini-porcentaje-javiera"></span>
+                        </div>
+                    </div>
+                </div>
+            </button>
+            <button class="btn-segmentador" data-responsable="Juan Felipe Peña" aria-label="Filtrar tareas de Juan Felipe Peña">
+                <div class="segmentador-contenido">
+                    <img src="img/juan.png" alt="Juan Felipe Peña" class="avatar-segmentador">
+                    <div class="segmentador-textos">
+                        <span><span class="nombre-segmentador">Juan Felipe Peña</span> <span class="contador" id="cont-juan"></span></span>
+                        <div class="mini-barra-y-porcentaje">
+                            <div class="mini-barra-externa"><div class="mini-barra-interna" id="mini-barra-juan"></div></div>
+                            <span class="mini-porcentaje" id="mini-porcentaje-juan"></span>
+                        </div>
+                    </div>
+                </div>
+            </button>
+            <button class="btn-segmentador" data-responsable="Alvaro Opazo" aria-label="Filtrar tareas de Alvaro Opazo">
+                <div class="segmentador-contenido">
+                    <img src="img/alvaro.png" alt="Alvaro Opazo" class="avatar-segmentador">
+                    <div class="segmentador-textos">
+                        <span><span class="nombre-segmentador">Alvaro Opazo</span> <span class="contador" id="cont-alvaro"></span></span>
+                        <div class="mini-barra-y-porcentaje">
+                            <div class="mini-barra-externa"><div class="mini-barra-interna" id="mini-barra-alvaro"></div></div>
+                            <span class="mini-porcentaje" id="mini-porcentaje-alvaro"></span>
+                        </div>
+                    </div>
+                </div>
+            </button>
+            <button class="btn-segmentador" data-responsable="Rocío Fernández" aria-label="Filtrar tareas de Rocío Fernández">
+                <div class="segmentador-contenido">
+                    <img src="img/rocio.png" alt="Rocío Fernández" class="avatar-segmentador">
+                    <div class="segmentador-textos">
+                        <span><span class="nombre-segmentador">Rocío Fernández</span> <span class="contador" id="cont-rocio"></span></span>
+                        <div class="mini-barra-y-porcentaje">
+                            <div class="mini-barra-externa"><div class="mini-barra-interna" id="mini-barra-rocio"></div></div>
+                            <span class="mini-porcentaje" id="mini-porcentaje-rocio"></span>
+                        </div>
+                    </div>
+                </div>
+            </button>
+        </div>
+
+        <header class="app-header">
+            <h1>Panel de Tareas</h1>
+            <button class="btn-add" aria-label="Añadir nueva tarea"><i class="fas fa-plus"></i> Añadir Tarea</button>
+            <div class="header-actions">
+                <div class="search-input-container">
+                    <i class="fas fa-search"></i>
+                    <input type="text" id="busquedaTarea" placeholder="Buscar tarea...">
+                </div>
+            </div>
+        </header>
+
+        <main class="tasks-board">
+            <table role="table" aria-label="Lista de tareas">
+                <thead>
+                    <tr role="row">
+                        <th class="sortable" data-sort="nombre" scope="col">TAREA</th>
+                        <th class="sortable" data-sort="creada" scope="col">CREADA</th>
+                        <th class="sortable" data-sort="responsable" scope="col">RESPONSABLE</th>
+                        <th class="sortable" data-sort="fecha" scope="col">PLAZO</th>
+                        <th class="sortable" data-sort="prioridad" scope="col">PRIORIDAD</th>
+                        <th class="sortable" data-sort="estado" scope="col">ESTADO</th>
+                        <th scope="col">COMENTARIOS</th>
+                        <th scope="col">ACCIONES</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Las tareas se renderizan dinámicamente -->
+                </tbody>
+            </table>
+        </main>
+
+    </div>
+
+    <!-- Modal para añadir tarea -->
+    <div id="modalTarea" class="modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-tarea">
+        <div class="modal-content">
+            <span class="close" id="cerrarModal" aria-label="Cerrar modal">&times;</span>
+            <h2 id="titulo-modal-tarea">Nueva Tarea</h2>
+            <form id="formTarea">
+                <div id="mensajeError" class="mensaje-error" style="display: none;"></div>
+                <label>Nombre de la tarea:</label>
+                <input type="text" id="nombreTarea" required>
+                <label>Responsable:</label>
+                <select id="responsableTarea" required>
+                    <option value="Daniel Escobar">Daniel Escobar</option>
+                    <option value="Javiera Follert">Javiera Follert</option>
+                    <option value="Juan Felipe Peña">Juan Felipe Peña</option>
+                    <option value="Alvaro Opazo">Alvaro Opazo</option>
+                    <option value="Rocío Fernández">Rocío Fernández</option>
+                </select>
+                <label>Fecha:</label>
+                <input type="date" id="fechaTarea" required>
+                <label>Prioridad:</label>
+                <select id="prioridadTarea">
+                    <option value="alta">Alta</option>
+                    <option value="media">Media</option>
+                    <option value="baja">Baja</option>
+                </select>
+                <label>Estado:</label>
+                <select id="estadoTarea">
+                    <option value="pendiente">Pendiente</option>
+                    <option value="proceso">En Proceso</option>
+                    <option value="completada">Completada</option>
+                </select>
+                <label>Comentarios:</label>
+                <textarea id="comentariosTarea" rows="3" placeholder="Agrega comentarios o notas..." style="resize:vertical;"></textarea>
+                <button type="submit" class="btn-add" aria-label="Guardar tarea">Guardar</button>
+            </form>
+        </div>
+    </div>
+    <script src="script.js"></script>
+</body>
+</html>
