@@ -1,219 +1,770 @@
-document.addEventListener('DOMContentLoaded', () => {
-    // --- Variables y Elementos ---
-    const botonAnadir = document.getElementById('btn-add-task');
-    const cuerpoTabla = document.querySelector('tbody');
+document.addEventListener('DOMContentLoaded', async () => {
+    console.log('DOM loaded, initializing...');
+    
+    // Variables globales
+    let currentUser = 'Usuario';
+    let equipoActual = null;
+    let equiposDisponibles = [];
+    let usuarios = []; // Variable global para usuarios
+    let tareaActual = null;
+    let modoActual = 'edicion';
+    let notificationPermission = false;
+    let notificationSubscription = null;
+
+    // URLs de la API
+    const API_URL = process.env.NODE_ENV === 'production' 
+        ? 'https://tu-backend-url.railway.app/api/tareas'
+        : 'http://localhost:3000/api/tareas';
+    const EQUIPOS_API_URL = process.env.NODE_ENV === 'production'
+        ? 'https://tu-backend-url.railway.app/api/equipos'
+        : 'http://localhost:3000/api/equipos';
+
+    // Funciones de Notificaciones Push
+    async function initializeNotifications() {
+        const btnNotifications = document.getElementById('btn-notificaciones');
+        if (!btnNotifications) return;
+
+        // Verificar si el navegador soporta notificaciones
+        if (!('Notification' in window)) {
+            console.log('Este navegador no soporta notificaciones push');
+            return;
+        }
+
+        // Verificar permisos existentes
+        if (Notification.permission === 'granted') {
+            notificationPermission = true;
+            btnNotifications.classList.add('active');
+            btnNotifications.innerHTML = '<i class="fas fa-bell"></i>';
+            console.log('Notificaciones ya están activadas');
+        } else if (Notification.permission === 'denied') {
+            btnNotifications.innerHTML = '<i class="fas fa-bell-slash"></i>';
+            console.log('Notificaciones denegadas');
+        }
+
+        // Event listener para el botón de notificaciones
+        btnNotifications.addEventListener('click', async () => {
+            if (Notification.permission === 'default') {
+                const permission = await Notification.requestPermission();
+                if (permission === 'granted') {
+                    notificationPermission = true;
+                    btnNotifications.classList.add('active');
+                    btnNotifications.innerHTML = '<i class="fas fa-bell"></i>';
+                    mostrarFeedback('Notificaciones activadas', 2000, 'success');
+                    await subscribeToNotifications();
+                } else {
+                    btnNotifications.innerHTML = '<i class="fas fa-bell-slash"></i>';
+                    mostrarFeedback('Notificaciones denegadas', 2000, 'error');
+                }
+            } else if (Notification.permission === 'granted') {
+                // Toggle notificaciones
+                if (notificationPermission) {
+                    notificationPermission = false;
+                    btnNotifications.classList.remove('active');
+                    btnNotifications.innerHTML = '<i class="fas fa-bell-slash"></i>';
+                    mostrarFeedback('Notificaciones desactivadas', 2000, 'info');
+                } else {
+                    notificationPermission = true;
+                    btnNotifications.classList.add('active');
+                    btnNotifications.innerHTML = '<i class="fas fa-bell"></i>';
+                    mostrarFeedback('Notificaciones activadas', 2000, 'success');
+                }
+            }
+        });
+    }
+
+    async function subscribeToNotifications() {
+        try {
+            // Registrar service worker para notificaciones
+            const registration = await navigator.serviceWorker.register('/sw.js');
+            console.log('Service Worker registrado:', registration);
+
+            // Obtener clave pública VAPID del servidor
+            const vapidResponse = await fetch('http://localhost:3000/api/notifications/vapid-public-key');
+            const vapidData = await vapidResponse.json();
+            
+            // Suscribirse a notificaciones push
+            const subscription = await registration.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: urlBase64ToUint8Array(vapidData.publicKey)
+            });
+
+            notificationSubscription = subscription;
+            console.log('Suscrito a notificaciones push:', subscription);
+
+            // Enviar suscripción al servidor
+            await fetch('http://localhost:3000/api/notifications/subscribe', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    subscription: subscription,
+                    userId: currentUser._id || currentUser.email,
+                    equipoId: equipoActual._id
+                })
+            });
+
+        } catch (error) {
+            console.error('Error al suscribirse a notificaciones:', error);
+        }
+    }
+
+    function urlBase64ToUint8Array(base64String) {
+        const padding = '='.repeat((4 - base64String.length % 4) % 4);
+        const base64 = (base64String + padding)
+            .replace(/-/g, '+')
+            .replace(/_/g, '/');
+
+        const rawData = window.atob(base64);
+        const outputArray = new Uint8Array(rawData.length);
+
+        for (let i = 0; i < rawData.length; ++i) {
+            outputArray[i] = rawData.charCodeAt(i);
+        }
+        return outputArray;
+    }
+
+    function sendNotification(title, options = {}) {
+        if (!notificationPermission) return;
+
+        const notification = new Notification(title, {
+            icon: '/img/logo.png',
+            badge: '/img/badge.png',
+            ...options
+        });
+
+        notification.onclick = function() {
+            window.focus();
+            this.close();
+        };
+
+        setTimeout(() => {
+            notification.close();
+        }, 5000);
+    }
+
+    // Elementos del DOM
+    const modalAcceso = document.getElementById('modalAcceso');
+    const modalEquipo = document.getElementById('modalEquipo');
+    const app = document.getElementById('app');
+    const btnAcceder = document.getElementById('btnAcceder');
+    const claveAcceso = document.getElementById('claveAcceso');
+    const btnCambiarEquipo = document.getElementById('btn-cambiar-equipo');
+    const equipoActualSpan = document.getElementById('equipo-actual');
+    const equiposContainer = document.getElementById('equipos-container');
     const modal = document.getElementById('modalTarea');
     const cerrarModal = document.getElementById('cerrarModal');
     const formTarea = document.getElementById('formTarea');
-    const busquedaInput = document.getElementById('busquedaTarea');
-    const filtroEstado = document.getElementById('filtroEstado');
-    const filtroPrioridad = document.getElementById('filtroPrioridad');
-    const noTasksMessage = document.getElementById('no-tasks-message');
+    const busquedaInput = document.getElementById('busquedaInput');
+    const prioridadFiltro = document.getElementById('prioridadFiltro');
+    const btnCerrarSesion = document.getElementById('btn-cerrar-sesion');
+    const usuarioActualSpan = document.getElementById('usuario-actual');
+    const responsableFiltro = document.getElementById('responsableFiltro');
 
-    // Nuevos elementos para la clave de acceso
-    const passwordScreen = document.getElementById('password-screen');
-    const passwordInput = document.getElementById('password-input');
-    const passwordError = document.getElementById('password-error');
-    const accessButton = document.getElementById('access-button');
-    const appContainer = document.querySelector('.app-container');
-    const togglePasswordVisibility = document.getElementById('toggle-password-visibility');
-
-    const USER_ACCESS_MAP = {
-        "rocio2025": "Rocío Fernández",
-        "javiera2025": "Javiera Follert",
-        "daniel2025": "Daniel Escobar",
-        "juan2025": "Juan Felipe Peña",
-        "alvaro2025": "Alvaro Opazo"
-    };
-    const SESSION_KEY = "taskPanelAccess";
-    const USER_NAME_KEY = "taskPanelUserName"; // Nueva clave para almacenar el nombre de usuario
-
-    let currentUser = null; // Variable global para el usuario actual
-
-    // --- Funciones de Acceso ---
-    function checkAccess() {
-        const enteredPassword = passwordInput.value;
-        if (USER_ACCESS_MAP[enteredPassword]) {
-            currentUser = USER_ACCESS_MAP[enteredPassword];
-            localStorage.setItem(SESSION_KEY, "granted");
-            localStorage.setItem(USER_NAME_KEY, currentUser);
-            passwordScreen.classList.add('hidden');
-            appContainer.style.display = 'flex'; // Mostrar el contenido principal
-            passwordError.style.display = 'none';
-            passwordInput.value = '';
-        } else {
-            passwordError.style.display = 'block';
-            passwordInput.value = '';
-        }
-    }
-
-    function initializeAccess() {
-        if (localStorage.getItem(SESSION_KEY) === "granted") {
-            currentUser = localStorage.getItem(USER_NAME_KEY); // Cargar el nombre de usuario
-            passwordScreen.classList.add('hidden');
-            appContainer.style.display = 'flex';
-            passwordInput.value = ''; // Limpiar por si acaso
-        } else {
-            passwordScreen.classList.remove('hidden');
-            appContainer.style.display = 'none';
-        }
-    }
-
-    accessButton.addEventListener('click', checkAccess);
-    passwordInput.addEventListener('keypress', function(e) {
-        if (e.key === 'Enter') {
-            checkAccess();
-        }
-    });
-
-    togglePasswordVisibility.addEventListener('click', function() {
-        const type = passwordInput.getAttribute('type') === 'password' ? 'text' : 'password';
-        passwordInput.setAttribute('type', type);
-        this.classList.toggle('fa-eye');
-        this.classList.toggle('fa-eye-slash');
-    });
-
-    // --- Manejo de Modal ---
-    function mostrarModal() {
-        modal.style.display = 'block';
-        // Si no es edición, quitar modo-edicion
-        modal.classList.remove('modo-edicion');
-        formTarea.reset();
-        formTarea.removeAttribute('data-edit-id'); // <-- Limpia el atributo para que sea POST
-    }
-    function ocultarModal() {
-        modal.style.display = 'none';
-        formTarea.reset();
-        modal.classList.remove('modo-edicion');
-        const mensajeError = document.getElementById('mensajeError');
-        mensajeError.style.display = 'none';
-        mensajeError.textContent = '';
-    }
-
-    botonAnadir.addEventListener('click', mostrarModal);
-    cerrarModal.addEventListener('click', ocultarModal);
-    window.addEventListener('click', (e) => {
-        if (e.target === modal) ocultarModal();
-    });
-
-    // --- API Service ---
-    const API_URL = '/api/tareas'; // Ruta relativa
-
-    async function obtenerTareas() {
-        try {
-            const response = await fetch(API_URL);
-            if (!response.ok) {
-                throw new Error('Error al obtener las tareas');
-            }
-            return await response.json();
-        } catch (error) {
-            console.error('Error en obtenerTareas:', error);
-            mostrarFeedback('No se pudieron cargar las tareas desde el servidor.', 5000, 'error');
-            return []; // Devolver array vacío en caso de error
-        }
-    }
-
-    async function guardarTareas(tareas) {
-        // Esta función ahora será más compleja y se manejará en los eventos de submit y eliminar.
-        // Por ahora, la dejamos como un marcador.
-        console.warn('guardarTareas ahora es manejado por endpoints específicos (POST, PUT, DELETE)');
-    }
-
-
-    let sortColumn = null;
-    let sortAsc = true;
     let responsableFiltroGlobal = null;
-    let estadoFiltroGlobal = null;
     let prioridadFiltroGlobal = null;
 
-    async function actualizarContadores() {
-        const tareas = await obtenerTareas();
-        const responsables = [
-            {nombre: 'Todos', id: 'cont-todos'},
-            {nombre: 'Daniel Escobar', id: 'cont-daniel'},
-            {nombre: 'Javiera Follert', id: 'cont-javiera'},
-            {nombre: 'Juan Felipe Peña', id: 'cont-juan'},
-            {nombre: 'Alvaro Opazo', id: 'cont-alvaro'},
-            {nombre: 'Rocío Fernández', id: 'cont-rocio'}
-        ];
-
-        const totalTareasEquipo = tareas.length;
-        const completadasEquipo = tareas.filter(t => t.estado === 'completada').length;
-
-        responsables.forEach(r => {
-            let total, completadas;
-            if (r.nombre === 'Todos') {
-                total = totalTareasEquipo;
-                completadas = completadasEquipo;
-            } else {
-                const primerNombre = r.nombre.split(' ')[0];
-                total = tareas.filter(t => t.responsable === r.nombre).length;
-                completadas = tareas.filter(t => t.responsable === r.nombre && t.estado === 'completada').length;
-                r.displayNombre = primerNombre; // Guardar el primer nombre para mostrar
-            }
-            const contadorElement = document.getElementById(r.id);
-            if (contadorElement) {
-                contadorElement.textContent = `${completadas}/${total}`;
-            }
-        });
-    }
-
-    // --- Segmentadores por responsable ---
-    document.querySelectorAll('.btn-segmentador').forEach(btn => {
-        btn.addEventListener('click', function() {
-            Array.from(document.querySelectorAll('.btn-segmentador')).forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
-            const responsable = this.getAttribute('data-responsable');
-            responsableFiltroGlobal = responsable === 'Todos' ? null : responsable;
-            renderizarTareas(busquedaInput.value, responsableFiltroGlobal, estadoFiltroGlobal, prioridadFiltroGlobal);
-        });
-    });
-
-    // --- Filtros de Estado y Prioridad ---
-    filtroEstado.addEventListener('change', function() {
-        estadoFiltroGlobal = this.value === 'Todos' ? null : this.value;
-        renderizarTareas(busquedaInput.value, responsableFiltroGlobal, estadoFiltroGlobal, prioridadFiltroGlobal);
-    });
-
-    filtroPrioridad.addEventListener('change', function() {
-        prioridadFiltroGlobal = this.value === 'Todos' ? null : this.value;
-        renderizarTareas(busquedaInput.value, responsableFiltroGlobal, estadoFiltroGlobal, prioridadFiltroGlobal);
-    });
-
-    // --- Funciones de Formato ---
-    function formatoDiaMes(fechaStr) {
-        if (!fechaStr) return '';
-        const fecha = new Date(fechaStr);
-        if (isNaN(fecha)) return '';
-        const meses = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
-        return `${fecha.getDate()} de ${meses[fecha.getMonth()]}`;
-    }
-
-    // Nueva función de formato de fecha y hora para comentarios
-    function formatoFechaComentario(fechaStr) {
-        if (!fechaStr) return '';
-        const fecha = new Date(fechaStr);
-        if (isNaN(fecha)) return '';
-
-        const hoy = new Date();
-        hoy.setHours(0, 0, 0, 0);
-
-        const fechaSoloDia = new Date(fechaStr); // Crear una copia para las comparaciones de día
-        fechaSoloDia.setHours(0, 0, 0, 0);
-
-        const unDia = 24 * 60 * 60 * 1000; // milisegundos en un día
-
-        // Comprobar si es hoy
-        if (fechaSoloDia.getTime() === hoy.getTime()) {
-            return fecha.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+    // Función para verificar acceso con email y contraseña
+    async function checkAccess() {
+        console.log('checkAccess called');
+        
+        // Verificar que los elementos existen
+        const emailInput = document.getElementById('emailAcceso');
+        const passwordInput = document.getElementById('passwordAcceso');
+        
+        if (!emailInput || !passwordInput) {
+            console.error('Email or password input not found');
+            return;
         }
+        
+        const email = emailInput.value.trim();
+        const password = passwordInput.value.trim();
+        
+        console.log('Email:', email);
+        console.log('Password length:', password.length);
+        
+        if (!email || !password) {
+            mostrarFeedback('Por favor completa todos los campos.', 3000, 'error');
+            return;
+        }
+        
+        try {
+            console.log('Making login request...');
+            const response = await fetch('http://localhost:3000/api/auth/login', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ email, password })
+            });
+            
+            console.log('Response status:', response.status);
+            const data = await response.json();
+            console.log('Response data:', data);
+            
+            if (response.ok && data.success) {
+                console.log('Login successful, updating UI...');
+                currentUser = data.usuario;
+                equipoActual = {
+                    _id: data.usuario.equipoId,
+                    nombre: data.usuario.equipoNombre
+                };
+                
+                // Mostrar nombre del usuario
+                if (usuarioActualSpan) {
+                    usuarioActualSpan.textContent = data.usuario.nombre;
+                }
+                
+                // Verificar que los elementos del DOM existen
+                if (!modalAcceso) {
+                    console.error('modalAcceso not found');
+                    return;
+                }
+                if (!app) {
+                    console.error('app not found');
+                    return;
+                }
+                
+                // Ocultar modal de acceso
+                modalAcceso.style.display = 'none';
+                console.log('Modal hidden');
+                
+                // Mostrar aplicación
+                app.style.display = 'block';
+                console.log('App shown');
+                
+                // Cargar usuarios para los avatares
+                try {
+                    const responseUsuarios = await fetch('http://localhost:3000/api/usuarios');
+                    usuarios = await responseUsuarios.json();
+                    console.log('Usuarios cargados:', usuarios.length);
+                } catch (error) {
+                    console.error('Error al cargar usuarios:', error);
+                    usuarios = [];
+                }
+                
+                // Obtener equipos del usuario y validar permisos
+                try {
+                    const response = await fetch(EQUIPOS_API_URL);
+                    const todosEquipos = await response.json();
+                    
+                    // Filtrar equipos donde el usuario es miembro
+                    const equiposUsuario = todosEquipos.filter(equipo => 
+                        equipo.miembros && equipo.miembros.includes(data.usuario.email)
+                    );
+                    
+                    console.log('Equipos del usuario:', equiposUsuario.map(e => e.nombre));
+                    
+                    if (equiposUsuario.length === 0) {
+                        mostrarFeedback('No tienes acceso a ningún equipo.', 3000, 'error');
+                        return;
+                    }
+                    
+                    // Si solo tiene un equipo, asignarlo automáticamente
+                    if (equiposUsuario.length === 1) {
+                        const equipoCompleto = equiposUsuario[0];
+                        equipoActual = equipoCompleto;
+                        
+                        if (equipoCompleto.miembros) {
+                            actualizarResponsables(equipoCompleto.miembros);
+                        }
+                        
+                        console.log('Equipo asignado automáticamente:', equipoCompleto.nombre);
+                    } else {
+                        // Si tiene múltiples equipos, mostrar selector
+                        mostrarSelectorEquipos(equiposUsuario);
+                        return; // No continuar hasta que seleccione equipo
+                    }
+                } catch (error) {
+                    console.error('Error al obtener equipos del usuario:', error);
+                    mostrarFeedback('Error al cargar equipos.', 3000, 'error');
+                    return;
+                }
+                
+                // Cargar tareas del equipo
+                renderizarTareas();
+                
+                // Generar contadores dinámicamente
+                await generarContadores();
+                
+                // Guardar sesión en localStorage
+                localStorage.setItem('currentUser', JSON.stringify(data.usuario));
+                localStorage.setItem('equipoActual', JSON.stringify(equipoActual));
+                
+                // Inicializar notificaciones
+                await initializeNotifications();
+                
+                console.log('Login process completed');
+            } else {
+                console.log('Login failed:', data.error);
+                mostrarFeedback(data.error || 'Error de autenticación', 3000, 'error');
+            }
+        } catch (error) {
+            console.error('Error en login:', error);
+            mostrarFeedback('Error de conexión', 3000, 'error');
+        }
+    }
 
+    // Función para cargar equipos y asignar automáticamente
+    async function cargarEquiposYAsignar(nombreEquipo) {
+        try {
+            const response = await fetch(EQUIPOS_API_URL);
+            
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            
+            equiposDisponibles = await response.json();
+            
+            const equipo = equiposDisponibles.find(e => e.nombre === nombreEquipo);
+            
+            if (equipo) {
+                seleccionarEquipo(equipo);
+            } else {
+                mostrarFeedback('Error: Equipo no encontrado.', 3000, 'error');
+            }
+        } catch (error) {
+            console.error('Error al cargar equipos:', error);
+            mostrarFeedback('Error al cargar equipos.', 3000, 'error');
+        }
+    }
+
+    // Función para inicializar el acceso
+    async function initializeAccess() {
+        console.log('Initializing access...');
+        
+        if (btnAcceder) {
+            btnAcceder.addEventListener('click', checkAccess);
+            console.log('Access button listener added');
+        }
+        
+        // Event listeners para Enter en ambos campos
+        const emailInput = document.getElementById('emailAcceso');
+        const passwordInput = document.getElementById('passwordAcceso');
+        
+        if (emailInput) {
+            emailInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    checkAccess();
+                }
+            });
+        }
+        
+        if (passwordInput) {
+            passwordInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    checkAccess();
+                }
+            });
+        }
+        
+        // Verificar si hay sesión guardada
+        const savedUser = localStorage.getItem('currentUser');
+        const savedEquipo = localStorage.getItem('equipoActual');
+        
+        if (savedUser && savedEquipo) {
+            try {
+                currentUser = JSON.parse(savedUser);
+                equipoActual = JSON.parse(savedEquipo);
+                
+                // Mostrar nombre del usuario
+                if (usuarioActualSpan) {
+                    usuarioActualSpan.textContent = currentUser.nombre;
+                }
+                
+                // Ocultar modal y mostrar app
+                modalAcceso.style.display = 'none';
+                app.style.display = 'block';
+                
+                // Cargar tareas
+                renderizarTareas();
+                
+                // Generar contadores dinámicamente
+                await generarContadores();
+                
+                console.log('Sesión restaurada automáticamente');
+            } catch (error) {
+                console.error('Error restaurando sesión:', error);
+                localStorage.removeItem('currentUser');
+                localStorage.removeItem('equipoActual');
+            }
+        }
+    }
+
+    // Función para mostrar selector de equipos
+    function mostrarSelectorEquipos(equipos) {
+        const modalEquipo = document.getElementById('modalEquipo');
+        const equiposContainer = document.getElementById('equipos-container');
+        
+        if (!modalEquipo || !equiposContainer) {
+            console.error('Modal de equipos no encontrado');
+            return;
+        }
+        
+        // Limpiar contenedor
+        equiposContainer.innerHTML = '';
+        
+        // Crear cards para cada equipo
+        equipos.forEach(equipo => {
+            const equipoCard = document.createElement('div');
+            equipoCard.className = 'equipo-card';
+            equipoCard.onclick = () => seleccionarEquipo(equipo);
+            
+            equipoCard.innerHTML = `
+                <h3>${equipo.nombre}</h3>
+                <p>${equipo.miembros ? equipo.miembros.length : 0} miembros</p>
+                <div class="equipo-miembros">
+                    ${equipo.miembros ? equipo.miembros.slice(0, 3).map(email => 
+                        `<span class="equipo-miembro">${email}</span>`
+                    ).join('') : ''}
+                    ${equipo.miembros && equipo.miembros.length > 3 ? 
+                        `<span class="equipo-miembro">+${equipo.miembros.length - 3} más</span>` : ''
+                    }
+                </div>
+            `;
+            
+            equiposContainer.appendChild(equipoCard);
+        });
+        
+        // Mostrar modal
+        modalEquipo.style.display = 'flex';
+    }
+
+    // Función para seleccionar equipo (sin mostrar modal)
+    function seleccionarEquipo(equipo) {
+        equipoActual = equipo;
+        equipoActualSpan.textContent = equipo.nombre;
+        
+        // Ocultar modal de equipos si está visible
+        const modalEquipo = document.getElementById('modalEquipo');
+        if (modalEquipo) {
+            modalEquipo.style.display = 'none';
+        }
+        
+        // Mostrar aplicación
+        app.style.display = 'block';
+        
+        // Actualizar responsables en el formulario
+        actualizarResponsables(equipo.miembros);
+        
+        // Cargar tareas del equipo
+        renderizarTareas();
+        
+        // Generar contadores dinámicamente
+        generarContadores();
+        
+        // Guardar equipo en localStorage
+        localStorage.setItem('equipoActual', JSON.stringify(equipo));
+        localStorage.setItem('currentUser', JSON.stringify(currentUser));
+    }
+
+    // Función para actualizar responsables
+    function actualizarResponsables(miembros) {
+        const responsableSelect = document.getElementById('responsableTarea');
+        const responsableFiltroSelect = document.getElementById('responsableFiltro');
+        
+        if (!responsableSelect) {
+            console.error('Elemento responsableTarea no encontrado');
+            return;
+        }
+        
+        if (!responsableFiltroSelect) {
+            console.error('Elemento responsableFiltro no encontrado');
+            return;
+        }
+        
+        // Limpiar ambos selects
+        responsableSelect.innerHTML = '';
+        responsableFiltroSelect.innerHTML = '<option value="">Responsable: Todos</option>';
+        
+        if (!miembros || !Array.isArray(miembros)) {
+            console.error('miembros no es un array válido:', miembros);
+            return;
+        }
+        
+        console.log('Actualizando responsables con:', miembros);
+        
+        miembros.forEach(miembro => {
+            // Opción para el formulario de tareas
+            const option = document.createElement('option');
+            option.value = miembro;
+            option.textContent = miembro;
+            responsableSelect.appendChild(option);
+            
+            // Opción para el filtro
+            const optionFiltro = document.createElement('option');
+            optionFiltro.value = miembro;
+            optionFiltro.textContent = miembro;
+            responsableFiltroSelect.appendChild(optionFiltro);
+        });
+        
+        console.log('Responsables actualizados:', responsableSelect.children.length);
+    }
+
+    // Función para obtener tareas con filtrado por equipo
+    async function obtenerTareas() {
+        if (!equipoActual) {
+            console.error('No hay equipo seleccionado');
+            return [];
+        }
+        
+        // Validar que el usuario actual tiene acceso al equipo
+        if (!currentUser || !equipoActual.miembros || !equipoActual.miembros.includes(currentUser.email)) {
+            console.error('Usuario no tiene acceso a este equipo');
+            mostrarFeedback('No tienes acceso a este equipo.', 3000, 'error');
+            return [];
+        }
+        
+        try {
+            const response = await fetch(`${API_URL}?equipoId=${equipoActual._id}`);
+            
+            if (!response.ok) throw new Error('Error al obtener tareas');
+            const tareas = await response.json();
+            return tareas;
+        } catch (error) {
+            console.error('Error al obtener tareas:', error);
+            mostrarFeedback('Error al cargar tareas.', 3000, 'error');
+            return [];
+        }
+    }
+
+    // Función para mostrar modal
+    function mostrarModal() {
+        cambiarModo('edicion');
+        document.getElementById('titulo-modal-tarea').textContent = 'Nueva Tarea';
+        formTarea.reset();
+        formTarea.removeAttribute('data-edit-id');
+        modal.style.display = 'block';
+    }
+
+    // Función para mostrar modal con estado específico
+    function mostrarModalConEstado(estado) {
+        formTarea.setAttribute('data-estado-inicial', estado);
+        mostrarModal();
+    }
+
+    // Función para ocultar modal
+    function ocultarModal() {
+        modal.style.display = 'none';
+        tareaActual = null;
+        formTarea.removeAttribute('data-estado-inicial');
+    }
+
+    // Función para cambiar modo del modal
+    function cambiarModo(modo) {
+        modoActual = modo;
+        const modoVista = document.getElementById('modo-vista');
+        const modoEdicion = document.getElementById('modo-edicion');
+        const titulo = document.getElementById('titulo-modal-tarea');
+        
+        if (modo === 'vista') {
+            modoVista.style.display = 'block';
+            modoEdicion.style.display = 'none';
+            titulo.textContent = 'Detalles de la Tarea';
+        } else {
+            modoVista.style.display = 'none';
+            modoEdicion.style.display = 'block';
+            titulo.textContent = tareaActual ? 'Editar Tarea' : 'Nueva Tarea';
+        }
+    }
+
+    // Función para generar contadores dinámicamente
+    async function generarContadores() {
+        if (!equipoActual) return;
+        
+        try {
+            // Obtener usuarios del equipo
+            const responseUsuarios = await fetch('http://localhost:3000/api/usuarios');
+            const todosUsuarios = await responseUsuarios.json();
+            
+            // Filtrar usuarios que pertenecen a este equipo
+            const usuariosEquipo = todosUsuarios.filter(usuario => usuario.equipoId === equipoActual._id);
+            
+            console.log('Usuarios del equipo para contadores:', usuariosEquipo);
+            
+            const progressCards = document.querySelector('.progress-cards');
+            if (!progressCards) return;
+            
+            // Mantener el contador "Todos"
+            const cardTodos = progressCards.querySelector('[data-responsable="todos"]');
+            if (cardTodos) {
+                progressCards.innerHTML = '';
+                progressCards.appendChild(cardTodos);
+            }
+            
+            // Mapeo de avatares SVG inline por usuario - versión simplificada
+            const avataresUsuarios = {
+                'Daniel Escobar': 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTAiIGhlaWdodD0iNTAiIHZpZXdCb3g9IjAgMCA1MCA1MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyNSIgY3k9IjI1IiByPSIyMCIgZmlsbD0iI0ZGNkI2QiIvPjxjaXJjbGUgY3g9IjIwIiBjeT0iMjAiIHI9IjIiIGZpbGw9ImJsYWNrIi8+PGNpcmNsZSBjeD0iMzAiIGN5PSIyMCIgcj0iMiIgZmlsbD0iYmxhY2siLz48cGF0aCBkPSJNMjAgMzBRMjUgMzUgMzAgMzAiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0ibm9uZSIvPjwvc3ZnPg==',
+                'Javiera Follert': 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTAiIGhlaWdodD0iNTAiIHZpZXdCb3g9IjAgMCA1MCA1MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyNSIgY3k9IjI1IiByPSIyMCIgZmlsbD0iIzQyQzNGQSIvPjxjaXJjbGUgY3g9IjIwIiBjeT0iMjAiIHI9IjIiIGZpbGw9ImJsYWNrIi8+PGNpcmNsZSBjeD0iMzAiIGN5PSIyMCIgcj0iMiIgZmlsbD0iYmxhY2siLz48cGF0aCBkPSJNMjAgMzBRMjUgMzUgMzAgMzAiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0ibm9uZSIvPjwvc3ZnPg==',
+                'Juan Felipe Peña': 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTAiIGhlaWdodD0iNTAiIHZpZXdCb3g9IjAgMCA1MCA1MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyNSIgY3k9IjI1IiByPSIyMCIgZmlsbD0iI0ZGRDcwMCIvPjxjaXJjbGUgY3g9IjIwIiBjeT0iMjAiIHI9IjIiIGZpbGw9ImJsYWNrIi8+PGNpcmNsZSBjeD0iMzAiIGN5PSIyMCIgcj0iMiIgZmlsbD0iYmxhY2siLz48cGF0aCBkPSJNMjAgMzBRMjUgMzUgMzAgMzAiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0ibm9uZSIvPjwvc3ZnPg==',
+                'Alvaro Opazo': 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTAiIGhlaWdodD0iNTAiIHZpZXdCb3g9IjAgMCA1MCA1MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyNSIgY3k9IjI1IiByPSIyMCIgZmlsbD0iIzAwMDAwMCIvPjxjaXJjbGUgY3g9IjIwIiBjeT0iMjAiIHI9IjIiIGZpbGw9IndoaXRlIi8+PGNpcmNsZSBjeD0iMzAiIGN5PSIyMCIgcj0iMiIgZmlsbD0id2hpdGUiLz48cGF0aCBkPSJNMjAgMzBRMjUgMzUgMzAgMzAiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0ibm9uZSIvPjwvc3ZnPg==',
+                'Rocío Fernández': 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTAiIGhlaWdodD0iNTAiIHZpZXdCb3g9IjAgMCA1MCA1MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyNSIgY3k9IjI1IiByPSIyMCIgZmlsbD0iI0ZGRDcwMCIvPjxjaXJjbGUgY3g9IjIwIiBjeT0iMjAiIHI9IjIiIGZpbGw9ImJsYWNrIi8+PGNpcmNsZSBjeD0iMzAiIGN5PSIyMCIgcj0iMiIgZmlsbD0iYmxhY2siLz48cGF0aCBkPSJNMjAgMzBRMjUgMzUgMzAgMzAiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0ibm9uZSIvPjwvc3ZnPg=='
+            };
+            
+            console.log('Generando contadores con avatares SVG inline');
+            console.log('Usuarios del equipo:', usuariosEquipo.map(u => u.nombre));
+            
+            // Generar contadores para cada usuario del equipo
+            usuariosEquipo.forEach(usuario => {
+                const card = document.createElement('div');
+                card.className = 'progress-card';
+                card.setAttribute('data-responsable', usuario.nombre);
+                
+                // Usar el avatar específico del usuario o el de la base de datos
+                const avatarUrl = avataresUsuarios[usuario.nombre] || usuario.avatar || 'img/animales/gato.svg';
+                
+                card.innerHTML = `
+                    <div class="card-header">
+                        <img src="${avatarUrl}" alt="${usuario.nombre}" class="user-avatar">
+                        <span>${usuario.nombre}</span>
+                    </div>
+                    <div class="progress-info">
+                        <span class="task-count">0/0</span>
+                        <div class="progress-bar">
+                            <div class="progress-fill" style="width: 0%"></div>
+                        </div>
+                        <span class="progress-percentage">0%</span>
+                    </div>
+                `;
+                
+                progressCards.appendChild(card);
+            });
+            
+            console.log('Contadores generados para', usuariosEquipo.length, 'usuarios');
+            
+        } catch (error) {
+            console.error('Error generando contadores:', error);
+        }
+    }
+    
+    // Función para actualizar contadores
+    async function actualizarContadores() {
+        if (!equipoActual) {
+            console.log('No hay equipo actual, no se pueden actualizar contadores');
+            return;
+        }
+        
+        try {
+            console.log('Iniciando actualización de contadores...');
+            const tareas = await obtenerTareas();
+            console.log('Tareas obtenidas:', tareas.length);
+            console.log('Estados de las tareas:', tareas.map(t => ({ nombre: t.nombre, estado: t.estado, responsable: t.responsable })));
+            console.log('Detalle completo de tareas:', JSON.stringify(tareas, null, 2));
+            
+            // Obtener información completa del equipo
+            const response = await fetch(EQUIPOS_API_URL);
+            const equipos = await response.json();
+            const equipoCompleto = equipos.find(e => e._id === equipoActual._id);
+            
+            if (!equipoCompleto) {
+                console.error('No se encontró el equipo completo');
+                return;
+            }
+            
+            // Obtener usuarios del equipo
+            const responseUsuarios = await fetch('http://localhost:3000/api/usuarios');
+            const todosUsuarios = await responseUsuarios.json();
+            
+            // Filtrar usuarios que pertenecen a este equipo
+            const usuariosEquipo = todosUsuarios.filter(usuario => usuario.equipoId === equipoActual._id);
+            
+            console.log('Usuarios del equipo:', usuariosEquipo.map(u => u.nombre));
+            
+            // Actualizar contadores por responsable
+            const contadores = document.querySelectorAll('.progress-card');
+            console.log('Contadores encontrados:', contadores.length);
+            
+            // Contador "Todos"
+            if (contadores[0]) {
+                const totalTareas = tareas.length;
+                const tareasCompletadas = tareas.filter(t => t.estado.toLowerCase() === 'completada').length;
+                console.log('Buscando tareas con estado "completada" (case-insensitive)');
+                console.log('Tareas completadas encontradas:', tareas.filter(t => t.estado.toLowerCase() === 'completada').map(t => t.nombre));
+                console.log('Todos los estados únicos:', [...new Set(tareas.map(t => t.estado))]);
+                const porcentaje = totalTareas > 0 ? Math.round((tareasCompletadas / totalTareas) * 100) : 0;
+                
+                const taskCountElement = contadores[0].querySelector('.task-count');
+                const progressPercentageElement = contadores[0].querySelector('.progress-percentage');
+                const progressFillElement = contadores[0].querySelector('.progress-fill');
+                
+                console.log('Elementos encontrados para Todos:', {
+                    taskCount: !!taskCountElement,
+                    progressPercentage: !!progressPercentageElement,
+                    progressFill: !!progressFillElement
+                });
+                
+                if (taskCountElement) {
+                    taskCountElement.textContent = `${tareasCompletadas}/${totalTareas}`;
+                    console.log('Task count actualizado:', taskCountElement.textContent);
+                }
+                if (progressPercentageElement) {
+                    progressPercentageElement.textContent = `${porcentaje}%`;
+                    console.log('Progress percentage actualizado:', progressPercentageElement.textContent);
+                }
+                if (progressFillElement) {
+                    progressFillElement.style.width = `${porcentaje}%`;
+                    console.log('Progress fill actualizado:', progressFillElement.style.width);
+                }
+                
+                console.log('Contador Todos:', `${tareasCompletadas}/${totalTareas}`, `${porcentaje}%`);
+            }
+            
+            // Contadores individuales - usar usuarios reales del equipo
+            for (let i = 1; i < contadores.length && i - 1 < usuariosEquipo.length; i++) {
+                const usuario = usuariosEquipo[i - 1];
+                const tareasUsuario = tareas.filter(t => t.responsable === usuario.nombre || t.responsable === usuario.email);
+                const tareasCompletadas = tareasUsuario.filter(t => t.estado.toLowerCase() === 'completada').length;
+                const porcentaje = tareasUsuario.length > 0 ? Math.round((tareasCompletadas / tareasUsuario.length) * 100) : 0;
+                
+                const taskCountElement = contadores[i].querySelector('.task-count');
+                const progressPercentageElement = contadores[i].querySelector('.progress-percentage');
+                const progressFillElement = contadores[i].querySelector('.progress-fill');
+                
+                console.log(`Elementos encontrados para ${usuario.nombre}:`, {
+                    taskCount: !!taskCountElement,
+                    progressPercentage: !!progressPercentageElement,
+                    progressFill: !!progressFillElement
+                });
+                
+                if (taskCountElement) {
+                    taskCountElement.textContent = `${tareasCompletadas}/${tareasUsuario.length}`;
+                    console.log(`Task count actualizado para ${usuario.nombre}:`, taskCountElement.textContent);
+                }
+                if (progressPercentageElement) {
+                    progressPercentageElement.textContent = `${porcentaje}%`;
+                    console.log(`Progress percentage actualizado para ${usuario.nombre}:`, progressPercentageElement.textContent);
+                }
+                if (progressFillElement) {
+                    progressFillElement.style.width = `${porcentaje}%`;
+                    console.log(`Progress fill actualizado para ${usuario.nombre}:`, progressFillElement.style.width);
+                }
+                
+                console.log(`Contador ${usuario.nombre}:`, `${tareasCompletadas}/${tareasUsuario.length}`, `${porcentaje}%`);
+            }
+            
+            console.log('Actualización de contadores completada');
+        } catch (error) {
+            console.error('Error al actualizar contadores:', error);
+        }
+    }
+
+    // Función para formatear fecha
+    function formatoDiaMes(fechaStr) {
+        const fecha = new Date(fechaStr);
+        const hoy = new Date();
+        const unDia = 24 * 60 * 60 * 1000;
+        
+        // Si es hoy
+        if (fecha.toDateString() === hoy.toDateString()) {
+            return `hoy, ${fecha.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`;
+        }
+        
         // Comprobar si fue ayer
         const ayer = new Date(hoy.getTime() - unDia);
-        if (fechaSoloDia.getTime() === ayer.getTime()) {
+        if (fecha.toDateString() === ayer.toDateString()) {
             return `ayer, ${fecha.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`;
         }
-
+        
         // Si es del mismo año, sin año, con hora
         if (fecha.getFullYear() === hoy.getFullYear()) {
             const dia = fecha.getDate();
@@ -221,116 +772,212 @@ document.addEventListener('DOMContentLoaded', () => {
             const hora = fecha.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
             return `${dia} ${mes}, ${hora}`;
         }
-
+        
         // Para fechas de otros años, con año y hora
         const opciones = { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' };
         return fecha.toLocaleString('es-ES', opciones);
     }
 
-    // --- Renderizar Tareas ---
-    async function renderizarTareas(filtro = '', responsableFiltro = null, estadoFiltro = null, prioridadFiltro = null) {
+    // Función para formatear fecha de comentario
+    function formatoFechaComentario(fechaStr) {
+        const fecha = new Date(fechaStr);
+        const hoy = new Date();
+        const unDia = 24 * 60 * 60 * 1000;
+        const fechaSoloDia = new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate());
+        const hoySoloDia = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
+        
+        // Si es hoy
+        if (fechaSoloDia.getTime() === hoySoloDia.getTime()) {
+            return `hoy, ${fecha.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`;
+        }
+        
+        // Comprobar si fue ayer
+        const ayer = new Date(hoy.getTime() - unDia);
+        if (fechaSoloDia.getTime() === ayer.getTime()) {
+            return `ayer, ${fecha.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`;
+        }
+        
+        // Si es del mismo año, sin año, con hora
+        if (fecha.getFullYear() === hoy.getFullYear()) {
+            const dia = fecha.getDate();
+            const mes = fecha.toLocaleDateString('es-ES', { month: 'short' });
+            const hora = fecha.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+            return `${dia} ${mes}, ${hora}`;
+        }
+        
+        // Para fechas de otros años, con año y hora
+        const opciones = { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' };
+        return fecha.toLocaleString('es-ES', opciones);
+    }
+
+    // --- Renderizar Tareas Kanban ---
+    async function renderizarTareas(filtro = '', responsableFiltro = null, prioridadFiltro = null) {
+        if (!equipoActual) {
+            return;
+        }
+        
         let tareas = await obtenerTareas();
+        
         // Buscador avanzado por cualquier campo
         tareas = tareas.filter(t => {
             const texto = `${t.nombre} ${t.responsable} ${t.fecha} ${t.prioridad} ${t.estado}`.toLowerCase();
             return texto.includes(filtro.toLowerCase());
         });
+        
         // Filtros combinados
         if (responsableFiltro) tareas = tareas.filter(t => t.responsable === responsableFiltro);
-        
-        // Aplicar filtro rápido si está activo
-        // if (filtroRapidoEstadoGlobal === 'activas') {
-        //     tareas = tareas.filter(t => t.estado === 'pendiente' || t.estado === 'proceso');
-        // } else if (filtroRapidoEstadoGlobal === 'completada') {
-        //     tareas = tareas.filter(t => t.estado === 'completada');
-        // } else if (estadoFiltro) { // Solo aplicar filtro de estado normal si el rápido no está activo
-        //     tareas = tareas.filter(t => t.estado === estadoFiltro);
-        // }
-
-        // Aplicar filtro de estado normal
-        if (estadoFiltro) { 
-            tareas = tareas.filter(t => t.estado === estadoFiltro);
-        }
-
         if (prioridadFiltro) tareas = tareas.filter(t => t.prioridad === prioridadFiltro);
-        // Ordenamiento
-        if (sortColumn) {
-            tareas.sort((a, b) => {
-                if (a[sortColumn] < b[sortColumn]) return sortAsc ? -1 : 1;
-                if (a[sortColumn] > b[sortColumn]) return sortAsc ? 1 : -1;
-                return 0;
-            });
-        }
 
-        cuerpoTabla.innerHTML = '';
+        // Limpiar todas las columnas pero preservar los botones de agregar
+        const columnPendiente = document.getElementById('column-pendiente');
+        const columnProceso = document.getElementById('column-proceso');
+        const columnCompletada = document.getElementById('column-completada');
+        
+        // Guardar los botones de agregar
+        const addButtonPendiente = columnPendiente.querySelector('.add-task-placeholder');
+        const addButtonProceso = columnProceso.querySelector('.add-task-placeholder');
+        const addButtonCompletada = columnCompletada.querySelector('.add-task-placeholder');
+        
+        // Limpiar columnas
+        columnPendiente.innerHTML = '';
+        columnProceso.innerHTML = '';
+        columnCompletada.innerHTML = '';
+        
+        // Restaurar los botones de agregar
+        if (addButtonPendiente) columnPendiente.appendChild(addButtonPendiente);
+        if (addButtonProceso) columnProceso.appendChild(addButtonProceso);
+        if (addButtonCompletada) columnCompletada.appendChild(addButtonCompletada);
+
         if (tareas.length === 0) {
-            noTasksMessage.style.display = 'flex'; // Mostrar mensaje si no hay tareas
-            cuerpoTabla.style.display = 'none'; // Ocultar la tabla si no hay tareas
+            document.getElementById('no-tasks-message').style.display = 'flex';
         } else {
-            noTasksMessage.style.display = 'none'; // Ocultar mensaje si hay tareas
-            cuerpoTabla.style.display = 'table-row-group'; // Mostrar la tabla
+            document.getElementById('no-tasks-message').style.display = 'none';
 
-            tareas.forEach((tarea, idx) => {
-                const historial = tarea.historial ? tarea.historial.map(h => `${h.accion} el ${h.fecha}`).join('\n') : '';
-                const fechaCreada = formatoDiaMes(tarea.creada);
-                const fechaPlazo = formatoDiaMes(tarea.fecha);
-                const responsableDisplay = (tarea.responsable === 'Todos') ? 'Todos' : tarea.responsable.split(' ')[0];
-                // Mostrar solo el último comentario
-                let ultimoComentario = '';
-                if (tarea.comentarios && tarea.comentarios.length > 0) {
-                    const c = tarea.comentarios[tarea.comentarios.length - 1];
-                    ultimoComentario = `<strong>${c.autor ? c.autor.split(' ')[0] + ':' : ''} ${formatoFechaComentario(c.fecha)}:</strong> ${c.texto}`;
-                } else {
-                    ultimoComentario = '<span class="no-comments">Sin comentarios</span>';
+            tareas.forEach((tarea) => {
+                const taskCard = crearTarjetaTarea(tarea);
+                
+                // Agregar la tarjeta a la columna correspondiente
+                const columnId = `column-${tarea.estado}`;
+                const column = document.getElementById(columnId);
+                if (column) {
+                    column.appendChild(taskCard);
                 }
-
-                cuerpoTabla.innerHTML += `
-                    <tr class="task-row" data-id="${tarea._id}">
-                        <td data-label="TAREA" title="${historial}"><i class="fas fa-chevron-right toggle-icon"></i> <span class="task-name">${tarea.nombre}</span></td>
-                        <td data-label="CREADA" class="task-detail-col">${fechaCreada}</td>
-                        <td data-label="RESPONSABLE" class="task-detail-col">${responsableDisplay}</td>
-                        <td data-label="PLAZO" class="task-detail-col">${fechaPlazo}</td>
-                        <td data-label="PRIORIDAD" class="task-detail-col"><span class="badge priority-${tarea.prioridad}">${tarea.prioridad.charAt(0).toUpperCase() + tarea.prioridad.slice(1)}</span></td>
-                        <td data-label="ESTADO" class="task-detail-col"><span class="status status-${tarea.estado}" data-id="${tarea._id}">${tarea.estado === 'proceso' ? 'En Proceso' : tarea.estado.charAt(0).toUpperCase() + tarea.estado.slice(1)}</span></td>
-                        <td data-label="COMENTARIOS" class="task-detail-col">${ultimoComentario}</td>
-                        <td data-label="ACCIONES">
-                            <div class="acciones-container">
-                                <button class="btn-editar" data-id="${tarea._id}"><i class="fas fa-edit"></i></button>
-                                <button class="btn-eliminar" data-id="${tarea._id}"><i class="fas fa-trash"></i></button>
-                            </div>
-                        </td>
-                    </tr>
-                `;
-            });
-
-            // Añadir evento de click para expandir/colapsar las filas en móvil
-            document.querySelectorAll('.task-row').forEach(row => {
-                row.addEventListener('click', function(e) {
-                    // Evitar que el click en los botones de editar/eliminar colapse/expanda la fila
-                    if (e.target.closest('.btn-editar') || e.target.closest('.btn-eliminar') || e.target.closest('.status')) { // Excluir click en status badge
-                        return;
-                    }
-                    this.classList.toggle('task-expanded');
-                });
-            });
-
-            // Añadir evento de click para cambiar el estado al hacer click en el badge
-            document.querySelectorAll('.status').forEach(statusBadge => {
-                statusBadge.addEventListener('click', function(e) {
-                    e.stopPropagation(); // Evitar que el clic en el menú cierre el menú y active la fila
-                    const id = this.dataset.id;
-                    showStatusContextMenu(id, this); // Mostrar menú contextual
-                });
             });
         }
+
+        // Actualizar contadores de columnas
+        actualizarContadoresColumnas();
         await actualizarContadores();
-        await actualizarGraficaCumplimiento();
+        
+        // Inicializar drag and drop después de renderizar
+        inicializarDragAndDrop();
     }
 
-    // Nueva función para cambiar el estado de la tarea
+    // Función para crear una tarjeta de tarea
+    function crearTarjetaTarea(tarea) {
+        const taskCard = document.createElement('div');
+        taskCard.className = 'task-card';
+        taskCard.draggable = true;
+        taskCard.dataset.id = tarea._id;
+        taskCard.dataset.estado = tarea.estado;
+
+        const fechaPlazo = formatoDiaMes(tarea.fecha);
+        const responsableDisplay = tarea.responsable.split(' ')[0];
+        const responsableAvatar = obtenerAvatarResponsable(tarea.responsable);
+        
+        // Verificar si la fecha está vencida
+        const fechaActual = new Date();
+        const fechaPlazoDate = new Date(tarea.fecha);
+        const isUrgent = fechaPlazoDate < fechaActual && tarea.estado !== 'completada';
+
+        taskCard.innerHTML = `
+            <div class="task-card-header">
+                <h4 class="task-title">${tarea.nombre}</h4>
+                <span class="task-priority priority-${tarea.prioridad}">${tarea.prioridad.charAt(0).toUpperCase() + tarea.prioridad.slice(1)}</span>
+            </div>
+            <div class="task-info">
+                <div class="task-responsable">
+                    <img src="${responsableAvatar}" alt="${tarea.responsable}" class="responsable-avatar">
+                    <span>${responsableDisplay}</span>
+                </div>
+                <div class="task-meta">
+                    <i class="fas fa-calendar"></i>
+                    <span class="task-deadline ${isUrgent ? 'urgent' : ''}">${fechaPlazo}</span>
+                </div>
+                ${tarea.comentarios && tarea.comentarios.length > 0 ? `
+                <div class="task-meta">
+                    <i class="fas fa-comment"></i>
+                    <span>${tarea.comentarios.length} comentario${tarea.comentarios.length > 1 ? 's' : ''}</span>
+                </div>
+                ` : ''}
+            </div>
+            <div class="task-actions">
+                <button class="btn-view" onclick="mostrarDetalleTarea('${tarea._id}')" aria-label="Ver detalles">
+                    <i class="fas fa-eye"></i>
+                </button>
+            </div>
+        `;
+
+        // Hacer toda la tarjeta clickeable para ver detalles
+        taskCard.addEventListener('click', (e) => {
+            if (!e.target.closest('.btn-view')) {
+                mostrarDetalleTarea(tarea._id);
+            }
+        });
+
+        return taskCard;
+    }
+
+    // Función para obtener avatar del responsable
+    function obtenerAvatarResponsable(responsable) {
+        // Mapeo de avatares SVG inline por usuario - versión simplificada
+        const avataresUsuarios = {
+            'Daniel Escobar': 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTAiIGhlaWdodD0iNTAiIHZpZXdCb3g9IjAgMCA1MCA1MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyNSIgY3k9IjI1IiByPSIyMCIgZmlsbD0iI0ZGNkI2QiIvPjxjaXJjbGUgY3g9IjIwIiBjeT0iMjAiIHI9IjIiIGZpbGw9ImJsYWNrIi8+PGNpcmNsZSBjeD0iMzAiIGN5PSIyMCIgcj0iMiIgZmlsbD0iYmxhY2siLz48cGF0aCBkPSJNMjAgMzBRMjUgMzUgMzAgMzAiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0ibm9uZSIvPjwvc3ZnPg==',
+            'Javiera Follert': 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTAiIGhlaWdodD0iNTAiIHZpZXdCb3g9IjAgMCA1MCA1MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyNSIgY3k9IjI1IiByPSIyMCIgZmlsbD0iIzQyQzNGQSIvPjxjaXJjbGUgY3g9IjIwIiBjeT0iMjAiIHI9IjIiIGZpbGw9ImJsYWNrIi8+PGNpcmNsZSBjeD0iMzAiIGN5PSIyMCIgcj0iMiIgZmlsbD0iYmxhY2siLz48cGF0aCBkPSJNMjAgMzBRMjUgMzUgMzAgMzAiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0ibm9uZSIvPjwvc3ZnPg==',
+            'Juan Felipe Peña': 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTAiIGhlaWdodD0iNTAiIHZpZXdCb3g9IjAgMCA1MCA1MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyNSIgY3k9IjI1IiByPSIyMCIgZmlsbD0iI0ZGRDcwMCIvPjxjaXJjbGUgY3g9IjIwIiBjeT0iMjAiIHI9IjIiIGZpbGw9ImJsYWNrIi8+PGNpcmNsZSBjeD0iMzAiIGN5PSIyMCIgcj0iMiIgZmlsbD0iYmxhY2siLz48cGF0aCBkPSJNMjAgMzBRMjUgMzUgMzAgMzAiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0ibm9uZSIvPjwvc3ZnPg==',
+            'Alvaro Opazo': 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTAiIGhlaWdodD0iNTAiIHZpZXdCb3g9IjAgMCA1MCA1MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyNSIgY3k9IjI1IiByPSIyMCIgZmlsbD0iIzAwMDAwMCIvPjxjaXJjbGUgY3g9IjIwIiBjeT0iMjAiIHI9IjIiIGZpbGw9IndoaXRlIi8+PGNpcmNsZSBjeD0iMzAiIGN5PSIyMCIgcj0iMiIgZmlsbD0id2hpdGUiLz48cGF0aCBkPSJNMjAgMzBRMjUgMzUgMzAgMzAiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0ibm9uZSIvPjwvc3ZnPg==',
+            'Rocío Fernández': 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTAiIGhlaWdodD0iNTAiIHZpZXdCb3g9IjAgMCA1MCA1MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyNSIgY3k9IjI1IiByPSIyMCIgZmlsbD0iI0ZGRDcwMCIvPjxjaXJjbGUgY3g9IjIwIiBjeT0iMjAiIHI9IjIiIGZpbGw9ImJsYWNrIi8+PGNpcmNsZSBjeD0iMzAiIGN5PSIyMCIgcj0iMiIgZmlsbD0iYmxhY2siLz48cGF0aCBkPSJNMjAgMzBRMjUgMzUgMzAgMzAiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0ibm9uZSIvPjwvc3ZnPg=='
+        };
+        
+        console.log('Obteniendo avatar para:', responsable);
+        console.log('Avatar encontrado:', avataresUsuarios[responsable] ? 'SÍ' : 'NO');
+        
+        // Primero intentar obtener el avatar del usuario desde la base de datos
+        if (usuarios && usuarios.length > 0) {
+            const usuario = usuarios.find(u => u.nombre === responsable || u.email === responsable);
+            console.log('Usuario encontrado:', usuario ? usuario.nombre : 'NO');
+            if (usuario && usuario.avatar) {
+                console.log('Avatar de BD:', usuario.avatar);
+                // Si el avatar de la BD es una ruta de archivo, usar el mapeo inline
+                if (usuario.avatar.includes('.svg') || usuario.avatar.includes('.png')) {
+                    console.log('Usando avatar inline en lugar de ruta de archivo');
+                    return avataresUsuarios[usuario.nombre] || avataresUsuarios['Daniel Escobar'];
+                }
+                return usuario.avatar;
+            }
+        }
+        
+        // Usar el mapeo de avatares inline
+        return avataresUsuarios[responsable] || avataresUsuarios['Daniel Escobar'];
+    }
+
+    // Función para actualizar contadores de columnas
+    function actualizarContadoresColumnas() {
+        const estados = ['pendiente', 'proceso', 'completada'];
+        estados.forEach(estado => {
+            const column = document.getElementById(`column-${estado}`);
+            // Contar solo las tarjetas de tareas, no el botón de agregar
+            const taskCards = column.querySelectorAll('.task-card');
+            document.getElementById(`count-${estado}`).textContent = taskCards.length;
+        });
+    }
+
+    // Función para cambiar el estado de la tarea
     async function setTaskStatus(id, newEstado) {
+        if (!equipoActual) return;
+        
         let tareas = await obtenerTareas();
-        let tarea = tareas.find(t => t._id === id); // Usamos find con el ID real
+        let tarea = tareas.find(t => t._id === id);
         if (!tarea) {
             console.error('No se encontró la tarea para actualizar el estado.');
             return;
@@ -346,465 +993,488 @@ document.addEventListener('DOMContentLoaded', () => {
             updatedTask.comentarios = [];
         }
         const commentText = `Estado cambiado de "${oldEstado.charAt(0).toUpperCase() + oldEstado.slice(1)}" a "${newEstado.charAt(0).toUpperCase() + newEstado.slice(1)}".`;
-        updatedTask.comentarios.push({ texto: commentText, fecha: now, autor: currentUser });
+        updatedTask.comentarios.push({ 
+            texto: commentText, 
+            fecha: now, 
+            autor: {
+                nombre: currentUser.nombre || currentUser,
+                email: currentUser.email || currentUser
+            }
+        });
 
         try {
-            const response = await fetch(`${API_URL}/${id}`, {
+            const response = await fetch(`${API_URL}/${id}?equipoId=${equipoActual._id}`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(updatedTask)
             });
             if (!response.ok) throw new Error('Error al actualizar la tarea');
 
-            await renderizarTareas(busquedaInput.value, responsableFiltroGlobal, estadoFiltroGlobal, prioridadFiltroGlobal);
+            await renderizarTareas(busquedaInput.value, responsableFiltroGlobal, prioridadFiltroGlobal);
             mostrarFeedback(`Estado de tarea actualizado a: ${newEstado.charAt(0).toUpperCase() + newEstado.slice(1)}`, 3000, 'info');
+            
+            // Enviar notificación push
+            if (notificationPermission && tarea.responsable !== currentUser.email) {
+                sendNotification('Tarea Actualizada', {
+                    body: `La tarea "${tarea.nombre}" ha sido movida a ${newEstado.charAt(0).toUpperCase() + newEstado.slice(1)}`,
+                    tag: `task-${id}`,
+                    requireInteraction: true
+                });
+            }
         } catch (error) {
             console.error('Error en setTaskStatus:', error);
             mostrarFeedback('No se pudo actualizar el estado de la tarea.', 4000, 'error');
         }
     }
 
-    let activeContextMenu = null; // Para controlar si hay un menú abierto
-
-    function showStatusContextMenu(id, targetElement) {
-        // Cerrar cualquier menú abierto previamente
-        if (activeContextMenu) {
-            activeContextMenu.remove();
-            activeContextMenu = null;
-        }
-
-        const estados = ['pendiente', 'proceso', 'completada'];
+    // Función para mostrar tarea (vista o edición)
+    async function mostrarTarea(id, modo = 'vista') {
+        if (!equipoActual) return;
         
-        obtenerTareas().then(tareas => {
-            const tarea = tareas.find(t => t._id === id);
-            if (!tarea) return;
-
-            const currentEstado = tarea.estado;
-            const menu = document.createElement('div');
-            menu.className = 'status-context-menu';
-
-            estados.forEach(estado => {
-                if (estado !== currentEstado) { // No mostrar la opción del estado actual
-                    const menuItem = document.createElement('div');
-                    menuItem.className = `status-context-menu-item status-${estado}`;
-                    menuItem.textContent = estado.charAt(0).toUpperCase() + estado.slice(1);
-                    menuItem.addEventListener('click', (e) => {
-                        e.stopPropagation(); 
-                        setTaskStatus(id, estado);
-                        menu.remove(); 
-                        activeContextMenu = null;
-                    });
-                    menu.appendChild(menuItem);
-                }
-            });
-
-            document.body.appendChild(menu);
-            activeContextMenu = menu;
-
-            const rect = targetElement.getBoundingClientRect();
-            menu.style.top = `${rect.bottom + window.scrollY + 5}px`;
-            menu.style.left = `${rect.left + window.scrollX}px`;
-        });
-    }
-
-    // Cerrar el menú contextual si se hace click fuera de él
-    document.addEventListener('click', (e) => {
-        if (activeContextMenu && !activeContextMenu.contains(e.target) && !e.target.closest('.status')) {
-            activeContextMenu.remove();
-            activeContextMenu = null;
-        }
-    });
-
-    // Ordenar por columnas
-    Array.from(document.querySelectorAll('th.sortable')).forEach(th => {
-        th.addEventListener('click', function() {
-            const col = th.getAttribute('data-sort');
-            
-            // Remover clases de todos los indicadores
-            document.querySelectorAll('th.sortable').forEach(header => {
-                header.classList.remove('asc', 'desc');
-            });
-
-            if (sortColumn === col) {
-                sortAsc = !sortAsc;
-            } else {
-                sortColumn = col;
-                sortAsc = true;
-            }
-
-            // Añadir clase al encabezado actual
-            this.classList.add(sortAsc ? 'asc' : 'desc');
-
-            renderizarTareas(busquedaInput.value, responsableFiltroGlobal, estadoFiltroGlobal, prioridadFiltroGlobal);
-        });
-    });
-
-    // --- Filtro Rápido de Estado (Activas / Completadas) ---
-    // const filtroRapidoEstadoBtn = document.getElementById('filtroRapidoEstado'); // Eliminado de HTML
-
-    // --- Filtros de Estado y Prioridad ---
-    filtroEstado.addEventListener('change', function() {
-        estadoFiltroGlobal = this.value === 'Todos' ? null : this.value;
-        // filtroRapidoEstadoGlobal = null; // Desactiva el filtro rápido si se usa el filtro normal
-        // filtroRapidoEstadoBtn.classList.remove('active', 'completed'); // Remover clases del botón rápido
-        // filtroRapidoEstadoBtn.textContent = 'Activas'; // Restaurar texto del botón rápido
-        // filtroRapidoEstadoBtn.dataset.filter = 'activas'; // Restaurar data-filter
-        renderizarTareas(busquedaInput.value, responsableFiltroGlobal, estadoFiltroGlobal, prioridadFiltroGlobal);
-    });
-
-    filtroPrioridad.addEventListener('change', function() {
-        prioridadFiltroGlobal = this.value === 'Todos' ? null : this.value;
-        renderizarTareas(busquedaInput.value, responsableFiltroGlobal, estadoFiltroGlobal, prioridadFiltroGlobal);
-    });
-
-    // --- Funciones de Formato ---
-    function formatoFechaHora(fechaStr) {
-        if (!fechaStr) return '';
-        const fecha = new Date(fechaStr);
-        if (isNaN(fecha)) return '';
-        const opciones = { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' };
-        return fecha.toLocaleDateString('es-ES', opciones);
-    }
-
-    // Ajuste en inicialización: si los comentarios son un string, convertirlos a array de historial
-    // Y asegurar que todos los comentarios tengan un autor
-    // Y forzar la re-inicialización de tareas para depuración de nombres
-    if (obtenerTareas().length === 0) {
-        // localStorage.removeItem('tareas'); // Ya borrado arriba
-        guardarTareas([
-            {nombre: 'Diseñar wireframes de la página de inicio', responsable: 'Daniel Escobar', fecha: '2025-07-25', prioridad: 'alta', estado: 'proceso', comentarios: [{texto: 'Wireframes para la nueva web.', fecha: '2025-07-20T10:00:00Z', autor: 'Daniel Escobar'}], creada: '2025-07-20T10:00:00Z'},
-            {nombre: 'Desarrollar el formulario de contacto', responsable: 'Javiera Follert', fecha: '2025-07-28', prioridad: 'media', estado: 'pendiente', comentarios: [{texto: 'Formulario con validación.', fecha: '2025-07-21T11:00:00Z', autor: 'Javiera Follert'}], creada: '2025-07-21T11:00:00Z'},
-            {nombre: 'Configurar Google Analytics en el sitio', responsable: 'Juan Felipe Peña', fecha: '2025-07-22', prioridad: 'baja', estado: 'proceso', comentarios: [{texto: 'Integrar con GA4.', fecha: '2025-07-22T12:00:00Z', autor: 'Juan Felipe Peña'}], creada: '2025-07-22T12:00:00Z'},
-            {nombre: 'Definir paleta de colores y tipografías', responsable: 'Alvaro Opazo', fecha: '2025-07-18', prioridad: 'alta', estado: 'completada', comentarios: [{texto: 'Colores y fuentes HP.', fecha: '2025-07-18T13:00:00Z', autor: 'Alvaro Opazo'}], creada: '2025-07-18T13:00:00Z'},
-            {nombre: 'Revisión de contenido', responsable: 'Rocío Fernández', fecha: '2025-07-23', prioridad: 'media', estado: 'pendiente', comentarios: [{texto: 'Revisar textos legales.', fecha: '2025-07-23T14:00:00Z', autor: 'Rocío Fernández'}], creada: '2025-07-23T14:00:00Z'}
-        ]);
-    }
-    renderizarTareas();
-    actualizarContadores();
-    actualizarGraficaCumplimiento();
-    initializeAccess();
-    mostrarNotificacionVencimiento();
-
-    formTarea.addEventListener('submit', async function(e) {
-        e.preventDefault();
-        const mensajeError = document.getElementById('mensajeError');
-        mensajeError.style.display = 'none';
-        mensajeError.textContent = '';
-
-        const nombre = document.getElementById('nombreTarea').value.trim();
-        const responsable = document.getElementById('responsableTarea').value;
-        const fecha = document.getElementById('fechaTarea').value;
-        const prioridad = document.getElementById('prioridadTarea').value;
-        const estado = document.getElementById('estadoTarea').value;
-        const nuevoComentarioTexto = document.getElementById('comentariosTarea').value.trim();
-
-        if (!nombre || !responsable || !fecha || !prioridad || !estado) {
-            mensajeError.textContent = 'Por favor, completa todos los campos obligatorios.';
-            mensajeError.style.display = 'block';
-            return;
-        }
-
-        const hoy = new Date();
-        hoy.setHours(0, 0, 0, 0);
-        const fechaTarea = new Date(fecha);
-        if (fechaTarea < hoy) {
-            mensajeError.textContent = 'La fecha de la tarea no puede ser anterior a hoy.';
-            mensajeError.style.display = 'block';
-            return;
-        }
-
-        const editId = formTarea.getAttribute('data-edit-id');
-        let tareaData = { nombre, responsable, fecha, prioridad, estado, comentarios: [] };
-        let url = API_URL;
-        let method = 'POST';
-        let feedbackMessage = 'Tarea añadida con éxito.';
-
-        try {
-            if (editId) {
-                // Modo Edición
-                console.log('Editando tarea con ID:', editId);
-                const tareas = await obtenerTareas();
-                const tareaOriginal = tareas.find(t => t._id === editId);
-                if (!tareaOriginal) {
-                    console.error('Tarea original no encontrada con ID:', editId);
-                    throw new Error('Tarea original no encontrada para editar');
-                }
-                
-                console.log('Tarea encontrada para editar:', tareaOriginal);
-                
-                let comentariosExistentes = tareaOriginal.comentarios || [];
-                if (nuevoComentarioTexto) {
-                    comentariosExistentes.push({ texto: nuevoComentarioTexto, fecha: new Date().toISOString(), autor: currentUser });
-                }
-
-                tareaData = { ...tareaOriginal, nombre, responsable, fecha, prioridad, estado, comentarios: comentariosExistentes };
-                url = `${API_URL}/${editId}`;
-                method = 'PUT';
-                feedbackMessage = 'Tarea actualizada con éxito.';
-            } else {
-                // Modo Añadir
-                if (nuevoComentarioTexto) {
-                    tareaData.comentarios.push({ texto: nuevoComentarioTexto, fecha: new Date().toISOString(), autor: currentUser });
-                }
-            }
-
-            const response = await fetch(url, {
-                method: method,
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(tareaData)
-            });
-
-            if (!response.ok) {
-                const errorData = await response.text();
-                throw new Error(`Error del servidor: ${errorData}`);
-            }
-
-            // Pequeño delay para asegurar que el backend haya procesado la actualización
-            await new Promise(resolve => setTimeout(resolve, 100));
-            
-            // Asegurar que la UI se actualice completamente
-            await renderizarTareas(busquedaInput.value, responsableFiltroGlobal, estadoFiltroGlobal, prioridadFiltroGlobal);
-            await actualizarContadores();
-            await actualizarGraficaCumplimiento();
-            ocultarModal();
-            mostrarFeedback(feedbackMessage, 3000, 'success');
-            formTarea.removeAttribute('data-edit-id');
-
-        } catch (error) {
-            console.error('Error al guardar la tarea:', error);
-            let errorMessage = 'No se pudo guardar la tarea.';
-            if (error.message.includes('Tarea no encontrada')) {
-                errorMessage = 'Error: La tarea no se encontró en el servidor. Intenta recargar la página.';
-            } else if (error.message.includes('Error del servidor')) {
-                errorMessage = 'Error del servidor: ' + error.message.split('Error del servidor: ')[1];
-            }
-            mostrarFeedback(errorMessage, 5000, 'error');
-        }
-    });
-
-    // --- Eliminar y Editar Tarea ---
-    cuerpoTabla.addEventListener('click', async function(e) {
-        const btnEliminar = e.target.closest('.btn-eliminar');
-        const btnEditar = e.target.closest('.btn-editar');
-
-        if (btnEliminar) {
-            const id = btnEliminar.dataset.id;
-            if (confirm('¿Estás seguro de que deseas eliminar esta tarea?')) {
-                try {
-                    const response = await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
-                    if (!response.ok) throw new Error('Error al eliminar la tarea');
-                    await renderizarTareas(busquedaInput.value, responsableFiltroGlobal, estadoFiltroGlobal, prioridadFiltroGlobal);
-                    mostrarFeedback('Tarea eliminada con éxito.', 3000, 'success');
-                } catch (error) {
-                    console.error('Error al eliminar:', error);
-                    mostrarFeedback('No se pudo eliminar la tarea.', 4000, 'error');
-                }
-            }
-        }
-
-        if (btnEditar) {
-            const id = btnEditar.dataset.id;
-            try {
-                const tareas = await obtenerTareas();
-                const tarea = tareas.find(t => t._id === id);
-                if (!tarea) throw new Error('Tarea no encontrada para editar');
-                document.getElementById('nombreTarea').value = tarea.nombre;
-                document.getElementById('responsableTarea').value = tarea.responsable;
-                document.getElementById('fechaTarea').value = tarea.fecha;
-                document.getElementById('prioridadTarea').value = tarea.prioridad;
-                document.getElementById('estadoTarea').value = tarea.estado;
-                document.getElementById('comentariosTarea').value = '';
-                formTarea.setAttribute('data-edit-id', tarea._id); // <-- Setea correctamente el _id
-                modal.style.display = 'block';
-                modal.classList.add('modo-edicion');
-            } catch (error) {
-                console.error('Error al cargar datos para editar:', error);
-                mostrarFeedback('No se pudieron cargar los datos de la tarea para editar.', 4000, 'error');
-            }
-        }
-    });
-
-    // --- Buscar Tarea ---
-    busquedaInput.addEventListener('input', function() {
-        renderizarTareas(this.value, responsableFiltroGlobal, estadoFiltroGlobal, prioridadFiltroGlobal);
-    });
-
-    // --- Notificaciones ---
-    async function mostrarNotificacionVencimiento() {
-        const tareas = await obtenerTareas();
-        const hoy = new Date('2025-07-22'); // Fecha actual del contexto
-        const proximas = tareas.filter(t => {
-            if (!t.fecha) return false;
-            const fechaTarea = new Date(t.fecha);
-            const diff = (fechaTarea - hoy) / (1000 * 60 * 60 * 24);
-            return diff >= 0 && diff <= 2;
-        });
-        if (proximas.length > 0) {
-            mostrarFeedback(`¡${proximas.length} tarea(s) próxima(s) a vencer en 2 días!`, 4000, 'warning');
-        }
-    }
-
-    function mostrarFeedback(mensaje, tiempo = 2500, type = 'info') {
-        let toast = document.getElementById('toast-notificacion');
-        if (!toast) {
-            toast = document.createElement('div');
-            toast.id = 'toast-notificacion';
-            toast.className = 'toast';
-            document.body.appendChild(toast);
-        }
-        toast.textContent = mensaje;
-        toast.classList.remove('success', 'error', 'warning', 'info', 'show');
-        toast.classList.add(type);
-        setTimeout(() => {
-            toast.classList.add('show');
-        }, 10);
-        setTimeout(() => {
-            toast.classList.remove('show');
-        }, tiempo);
-    }
-
-    // --- Función para actualizar gráfica de cumplimiento ---
-    async function actualizarGraficaCumplimiento() {
-        const tareas = await obtenerTareas();
-        const responsables = [
-            {nombre: 'Todos', miniBarra: 'mini-barra-todos', miniPorcentaje: 'mini-porcentaje-todos'},
-            {nombre: 'Daniel Escobar', barra: 'barra-daniel', porcentaje: 'porcentaje-daniel', miniBarra: 'mini-barra-daniel', miniPorcentaje: 'mini-porcentaje-daniel'},
-            {nombre: 'Javiera Follert', barra: 'barra-javiera', porcentaje: 'porcentaje-javiera', miniBarra: 'mini-barra-javiera', miniPorcentaje: 'mini-porcentaje-javiera'},
-            {nombre: 'Juan Felipe Peña', barra: 'barra-juan', porcentaje: 'porcentaje-juan', miniBarra: 'mini-barra-juan', miniPorcentaje: 'mini-porcentaje-juan'},
-            {nombre: 'Alvaro Opazo', barra: 'barra-alvaro', porcentaje: 'porcentaje-alvaro', miniBarra: 'mini-barra-alvaro', miniPorcentaje: 'mini-porcentaje-alvaro'},
-            {nombre: 'Rocío Fernández', barra: 'barra-rocio', porcentaje: 'porcentaje-rocio', miniBarra: 'mini-barra-rocio', miniPorcentaje: 'mini-porcentaje-rocio'}
-        ];
-
-        // Calcular total y completadas para el equipo completo
-        const totalTareasEquipo = tareas.length;
-        const completadasEquipo = tareas.filter(t => t.estado === 'completada').length;
-        const porcentajeEquipo = totalTareasEquipo ? Math.round((completadasEquipo / totalTareasEquipo) * 100) : 0;
-
-        responsables.forEach(r => {
-            let total, completadas, porcentaje;
-
-            if (r.nombre === 'Todos') {
-                total = totalTareasEquipo;
-                completadas = completadasEquipo;
-                porcentaje = porcentajeEquipo;
-            } else {
-                total = tareas.filter(t => t.responsable === r.nombre).length;
-                completadas = tareas.filter(t => t.responsable === r.nombre && t.estado === 'completada').length;
-                porcentaje = total ? Math.round((completadas / total) * 100) : 0;
-            }
-
-            const barra = document.getElementById(r.barra);
-            const texto = document.getElementById(r.porcentaje);
-            if (barra) barra.style.width = porcentaje + '%';
-            if (texto) texto.textContent = porcentaje + '%';
-
-            // Mini barra en segmentador
-            const miniBarra = document.getElementById(r.miniBarra);
-            if (miniBarra) miniBarra.style.width = porcentaje + '%';
-            const miniPorcentaje = document.getElementById(r.miniPorcentaje);
-            if (miniPorcentaje) miniPorcentaje.textContent = porcentaje + '%';
-        });
-    }
-
-    // --- MODAL DETALLE DE TAREA ---
-    const modalDetalle = document.getElementById('modalDetalleTarea');
-    const cerrarModalDetalle = document.getElementById('cerrarModalDetalle');
-    const detalleCampos = document.getElementById('detalle-tarea-campos');
-    const detalleComentarios = document.getElementById('detalle-tarea-comentarios');
-    const formNuevoComentario = document.getElementById('formNuevoComentario');
-    const nuevoComentarioTexto = document.getElementById('nuevoComentarioTexto');
-    const nuevoComentarioImagen = document.getElementById('nuevoComentarioImagen');
-    let tareaDetalleActual = null;
-
-    cerrarModalDetalle.addEventListener('click', () => {
-        modalDetalle.style.display = 'none';
-        detalleCampos.innerHTML = '';
-        detalleComentarios.innerHTML = '';
-        nuevoComentarioTexto.value = '';
-        tareaDetalleActual = null;
-    });
-    window.addEventListener('click', (e) => {
-        if (e.target === modalDetalle) {
-            modalDetalle.style.display = 'none';
-            detalleCampos.innerHTML = '';
-            detalleComentarios.innerHTML = '';
-            nuevoComentarioTexto.value = '';
-            tareaDetalleActual = null;
-        }
-    });
-
-    // Mostrar modal detalle al hacer clic en una fila (excepto editar/eliminar)
-    cuerpoTabla.addEventListener('click', async function(e) {
-        const row = e.target.closest('.task-row');
-        if (!row) return;
-        if (e.target.closest('.btn-editar') || e.target.closest('.btn-eliminar') || e.target.closest('.status')) return;
-        const id = row.dataset.id;
         const tareas = await obtenerTareas();
         const tarea = tareas.find(t => t._id === id);
         if (!tarea) return;
-        tareaDetalleActual = tarea;
-        // Mostrar campos
-        detalleCampos.innerHTML = `
-            <p><b>Tarea:</b> ${tarea.nombre}</p>
-            <p><b>Responsable:</b> ${tarea.responsable}</p>
-            <p><b>Plazo:</b> ${formatoDiaMes(tarea.fecha)}</p>
-            <p><b>Prioridad:</b> ${tarea.prioridad}</p>
-            <p><b>Estado:</b> ${tarea.estado}</p>
-        `;
-        // Mostrar historial de comentarios (al abrir modal)
-        if (tarea.comentarios && tarea.comentarios.length > 0) {
-            detalleComentarios.innerHTML = tarea.comentarios.map(c => {
-                let textoConLinks = c.texto.replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank">$1</a>');
-                let imgHtml = c.imagen ? `<br><img src="${c.imagen}" style="max-width:100%;max-height:120px;margin-top:5px;border-radius:8px;">` : '';
-                return `<p class="comment-item"><strong>${c.autor ? c.autor.split(' ')[0] + ':' : ''} ${formatoFechaComentario(c.fecha)}:</strong> ${textoConLinks}${imgHtml}</p>`;
-            }).join('');
-        } else {
-            detalleComentarios.innerHTML = '<span class="no-comments">Sin comentarios</span>';
-        }
-        modalDetalle.style.display = 'block';
-    });
 
-    // Agregar nuevo comentario desde el modal
-    formNuevoComentario.addEventListener('submit', async function(e) {
-        e.preventDefault();
-        if (!tareaDetalleActual) return;
-        const texto = nuevoComentarioTexto.value.trim();
-        if (!texto && !nuevoComentarioImagen.files[0]) return;
-        const tareas = await obtenerTareas();
-        const tarea = tareas.find(t => t._id === tareaDetalleActual._id);
-        if (!tarea) return;
-        if (!tarea.comentarios) tarea.comentarios = [];
-        // Procesar imagen si se subió
-        let imagenBase64 = null;
-        if (nuevoComentarioImagen.files && nuevoComentarioImagen.files[0]) {
-            const file = nuevoComentarioImagen.files[0];
-            imagenBase64 = await new Promise((resolve, reject) => {
-                const reader = new FileReader();
-                reader.onload = () => resolve(reader.result);
-                reader.onerror = reject;
-                reader.readAsDataURL(file);
-            });
-        }
-        tarea.comentarios.push({ texto, fecha: new Date().toISOString(), autor: currentUser, imagen: imagenBase64 });
-        // Actualizar en backend
-        const response = await fetch(`${API_URL}/${tarea._id}`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(tarea)
-        });
-        if (response.ok) {
-            // Refrescar comentarios en el modal
-            detalleComentarios.innerHTML = tarea.comentarios.map(c => {
-                // Convertir links en el texto a enlaces clicables
-                let textoConLinks = c.texto.replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank">$1</a>');
-                let imgHtml = c.imagen ? `<br><img src="${c.imagen}" style="max-width:100%;max-height:120px;margin-top:5px;border-radius:8px;">` : '';
-                return `<p class="comment-item"><strong>${c.autor ? c.autor.split(' ')[0] + ':' : ''} ${formatoFechaComentario(c.fecha)}:</strong> ${textoConLinks}${imgHtml}</p>`;
-            }).join('');
-            nuevoComentarioTexto.value = '';
-            nuevoComentarioImagen.value = '';
-            await renderizarTareas(busquedaInput.value, responsableFiltroGlobal, estadoFiltroGlobal, prioridadFiltroGlobal);
+        tareaActual = tarea;
+        modal.style.display = 'block';
+
+        if (modo === 'vista') {
+            // Llenar modo vista
+            document.getElementById('task-nombre').textContent = tarea.nombre;
+            document.getElementById('task-responsable').textContent = tarea.responsable;
+            document.getElementById('task-fecha').textContent = formatoDiaMes(tarea.fecha);
+            document.getElementById('task-estado').textContent = tarea.estado === 'proceso' ? 'En Proceso' : tarea.estado.charAt(0).toUpperCase() + tarea.estado.slice(1);
+            
+            // Prioridad badge
+            const prioridadBadge = document.getElementById('task-prioridad');
+            prioridadBadge.textContent = tarea.prioridad.charAt(0).toUpperCase() + tarea.prioridad.slice(1);
+            prioridadBadge.className = `priority-badge ${tarea.prioridad}`;
+
+            // Comentarios
+            const comentariosLista = document.getElementById('comentarios-lista');
+            console.log('Comentarios de la tarea:', tarea.comentarios);
+            
+            if (tarea.comentarios && tarea.comentarios.length > 0) {
+                comentariosLista.innerHTML = tarea.comentarios.map(c => {
+                    console.log('Procesando comentario:', c);
+                    let textoConLinks = c.texto.replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank">$1</a>');
+                    let imgHtml = c.imagen ? `<br><img src="${c.imagen}" style="max-width:100%;max-height:120px;margin-top:5px;border-radius:8px;">` : '';
+                    
+                    // Manejar diferentes formatos de autor
+                    let autorNombre = '';
+                    if (c.autor) {
+                        if (typeof c.autor === 'string') {
+                            autorNombre = c.autor.split(' ')[0];
+                        } else if (c.autor.nombre) {
+                            autorNombre = c.autor.nombre.split(' ')[0];
+                        } else if (c.autor.email) {
+                            autorNombre = c.autor.email.split('@')[0];
+                        }
+                    }
+                    
+                    return `<div class="comment-item"><strong>${autorNombre ? autorNombre + ':' : ''} ${formatoFechaComentario(c.fecha)}:</strong> ${textoConLinks}${imgHtml}</div>`;
+                }).join('');
+            } else {
+                comentariosLista.innerHTML = '<div class="comment-item">Sin comentarios</div>';
+            }
+
+            cambiarModo('vista');
         } else {
-            mostrarFeedback('No se pudo guardar el comentario.', 4000, 'error');
+            // Llenar modo edición
+            document.getElementById('nombreTarea').value = tarea.nombre;
+            document.getElementById('responsableTarea').value = tarea.responsable;
+            document.getElementById('fechaTarea').value = tarea.fecha;
+            document.getElementById('prioridadTarea').value = tarea.prioridad;
+            document.getElementById('comentariosTarea').value = '';
+
+            formTarea.setAttribute('data-edit-id', id);
+            cambiarModo('edicion');
+        }
+    }
+
+    // Función para editar tarea
+    async function editarTarea(id) {
+        await mostrarTarea(id, 'edicion');
+    }
+
+    // Función para mostrar detalle de tarea
+    async function mostrarDetalleTarea(id) {
+        await mostrarTarea(id, 'vista');
+    }
+
+    // Función para agregar comentario
+    async function agregarComentario(id) {
+        if (!equipoActual) return;
+        
+        const nuevoComentario = document.getElementById('nuevoComentario').value.trim();
+        if (!nuevoComentario) {
+            mostrarFeedback('Por favor ingresa un comentario.', 3000, 'error');
+            return;
+        }
+        
+        try {
+            const tareas = await obtenerTareas();
+            const tarea = tareas.find(t => t._id === id);
+            if (!tarea) return;
+            
+            const comentario = {
+                texto: nuevoComentario,
+                fecha: new Date().toISOString(),
+                autor: {
+                    nombre: currentUser.nombre || currentUser,
+                    email: currentUser.email || currentUser
+                }
+            };
+            
+            if (!tarea.comentarios) {
+                tarea.comentarios = [];
+            }
+            tarea.comentarios.push(comentario);
+            
+            const response = await fetch(`${API_URL}/${id}?equipoId=${equipoActual._id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(tarea)
+            });
+            
+            if (response.ok) {
+                document.getElementById('nuevoComentario').value = '';
+                mostrarFeedback('Comentario agregado correctamente.', 3000, 'success');
+                
+                // Actualizar la tarea actual y re-renderizar
+                tareaActual = tarea;
+                await mostrarTarea(id, 'vista');
+            } else {
+                mostrarFeedback('Error al agregar comentario.', 3000, 'error');
+            }
+        } catch (error) {
+            console.error('Error al agregar comentario:', error);
+            mostrarFeedback('Error al agregar comentario.', 3000, 'error');
+        }
+    }
+
+    // Función para eliminar tarea
+    async function eliminarTarea(id) {
+        if (!equipoActual) return;
+        
+        // Validar que el usuario tiene acceso al equipo actual
+        if (!currentUser || !equipoActual.miembros || !equipoActual.miembros.includes(currentUser.email)) {
+            mostrarFeedback('No tienes permisos para eliminar tareas en este equipo.', 3000, 'error');
+            return;
+        }
+        
+        if (!confirm('¿Estás seguro de que quieres eliminar esta tarea?')) return;
+
+        try {
+            const response = await fetch(`${API_URL}/${id}?equipoId=${equipoActual._id}`, {
+                method: 'DELETE'
+            });
+
+            if (response.ok) {
+                mostrarFeedback('Tarea eliminada correctamente.', 3000, 'success');
+                await renderizarTareas(busquedaInput.value, responsableFiltroGlobal, prioridadFiltroGlobal);
+            } else {
+                mostrarFeedback('Error al eliminar la tarea.', 3000, 'error');
+            }
+        } catch (error) {
+            console.error('Error al eliminar tarea:', error);
+            mostrarFeedback('Error al eliminar la tarea.', 3000, 'error');
+        }
+    }
+
+    // Función para cerrar sesión
+    function cerrarSesion() {
+        // Limpiar localStorage
+        localStorage.removeItem('currentUser');
+        localStorage.removeItem('equipoActual');
+        
+        // Limpiar variables globales
+        currentUser = 'Usuario';
+        equipoActual = null;
+        usuarios = [];
+        
+        // Ocultar aplicación y mostrar modal de acceso
+        app.style.display = 'none';
+        modalAcceso.style.display = 'flex';
+        
+        // Limpiar campos del formulario de acceso
+        document.getElementById('emailAcceso').value = '';
+        document.getElementById('passwordAcceso').value = '';
+        
+        // Limpiar información del usuario
+        if (usuarioActualSpan) {
+            usuarioActualSpan.textContent = '';
+        }
+        
+        mostrarFeedback('Sesión cerrada correctamente.', 3000, 'success');
+    }
+
+    // Función para mostrar feedback
+    function mostrarFeedback(mensaje, tiempo = 2500, type = 'info') {
+        const toast = document.createElement('div');
+        toast.className = `toast toast-${type}`;
+        toast.textContent = mensaje;
+        document.body.appendChild(toast);
+        
+        setTimeout(() => {
+            toast.remove();
+        }, tiempo);
+    }
+
+    // Función para inicializar drag and drop
+    function inicializarDragAndDrop() {
+        const taskCards = document.querySelectorAll('.task-card');
+        const columns = document.querySelectorAll('.column-content');
+
+        taskCards.forEach(card => {
+            card.addEventListener('dragstart', handleDragStart);
+            card.addEventListener('dragend', handleDragEnd);
+        });
+
+        columns.forEach(column => {
+            column.addEventListener('dragover', handleDragOver);
+            column.addEventListener('dragenter', handleDragEnter);
+            column.addEventListener('dragleave', handleDragLeave);
+            column.addEventListener('drop', handleDrop);
+        });
+    }
+
+    function handleDragStart(e) {
+        e.dataTransfer.setData('text/plain', e.target.dataset.id);
+        e.target.style.opacity = '0.5';
+    }
+
+    function handleDragEnd(e) {
+        e.target.style.opacity = '1';
+    }
+
+    function handleDragOver(e) {
+        e.preventDefault();
+    }
+
+    function handleDragEnter(e) {
+        e.preventDefault();
+        const column = e.target.closest('.column-content');
+        if (column) column.classList.add('drag-over');
+    }
+
+    function handleDragLeave(e) {
+        const column = e.target.closest('.column-content');
+        if (column) column.classList.remove('drag-over');
+    }
+
+    async function handleDrop(e) {
+        e.preventDefault();
+        const column = e.target.closest('.column-content');
+        column.classList.remove('drag-over');
+        
+        const taskId = e.dataTransfer.getData('text/plain');
+        const newEstado = column.id.replace('column-', '');
+        
+        // Actualizar el estado de la tarea
+        await setTaskStatus(taskId, newEstado);
+        
+        // Re-renderizar las tareas para reflejar el cambio
+        await renderizarTareas(busquedaInput.value, responsableFiltroGlobal, prioridadFiltroGlobal);
+        
+        // Reinicializar drag and drop para las nuevas tarjetas
+        inicializarDragAndDrop();
+    }
+
+    // Event listeners para el modal
+    if (cerrarModal) {
+        cerrarModal.addEventListener('click', ocultarModal);
+    }
+    
+    if (modal) {
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) {
+                ocultarModal();
+            }
+        });
+    }
+    
+    // Event listeners para botones de agregar tarea
+    document.querySelectorAll('.btn-add-column').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            const estado = e.target.closest('.btn-add-column').getAttribute('data-estado');
+            mostrarModalConEstado(estado);
+        });
+    });
+    
+    // Event listener para el formulario
+    if (formTarea) {
+        formTarea.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            if (!equipoActual) {
+                mostrarFeedback('No hay equipo seleccionado.', 3000, 'error');
+                return;
+            }
+            
+            // Validar que el usuario tiene acceso al equipo actual
+            if (!currentUser || !equipoActual.miembros || !equipoActual.miembros.includes(currentUser.email)) {
+                mostrarFeedback('No tienes permisos para crear tareas en este equipo.', 3000, 'error');
+                return;
+            }
+            
+            const formData = new FormData(formTarea);
+            const editId = formTarea.getAttribute('data-edit-id');
+            const estadoInicial = formTarea.getAttribute('data-estado-inicial');
+            
+            const comentariosInicial = document.getElementById('comentariosTarea').value;
+            const tareaData = {
+                nombre: document.getElementById('nombreTarea').value,
+                responsable: document.getElementById('responsableTarea').value,
+                fecha: document.getElementById('fechaTarea').value,
+                prioridad: document.getElementById('prioridadTarea').value,
+                comentarios: comentariosInicial ? [{ 
+                    texto: comentariosInicial, 
+                    fecha: new Date().toISOString(), 
+                    autor: {
+                        nombre: currentUser.nombre || currentUser,
+                        email: currentUser.email || currentUser
+                    }
+                }] : [],
+                estado: editId ? (await obtenerTareas()).find(t => t._id === editId)?.estado : estadoInicial || 'pendiente'
+            };
+            
+            try {
+                if (editId) {
+                    // Actualizar tarea existente
+                    const response = await fetch(`${API_URL}/${editId}?equipoId=${equipoActual._id}`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(tareaData)
+                    });
+                    
+                    if (response.ok) {
+                        mostrarFeedback('Tarea actualizada correctamente.', 3000, 'success');
+                    } else {
+                        throw new Error('Error al actualizar tarea');
+                    }
+                } else {
+                    // Crear nueva tarea
+                    const response = await fetch(`${API_URL}?equipoId=${equipoActual._id}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(tareaData)
+                    });
+                    
+                    if (response.ok) {
+                        const nuevaTarea = await response.json();
+                        mostrarFeedback('Tarea creada correctamente.', 3000, 'success');
+                        
+                        // Enviar notificación push al responsable
+                        if (notificationPermission && tareaData.responsable !== currentUser.email) {
+                            sendNotification('Nueva Tarea Asignada', {
+                                body: `Se te ha asignado la tarea "${tareaData.nombre}"`,
+                                tag: `new-task-${nuevaTarea._id}`,
+                                requireInteraction: true
+                            });
+                        }
+                    } else {
+                        throw new Error('Error al crear tarea');
+                    }
+                }
+                
+                ocultarModal();
+                await renderizarTareas(busquedaInput.value, responsableFiltroGlobal, prioridadFiltroGlobal);
+                
+            } catch (error) {
+                console.error('Error:', error);
+                mostrarFeedback('Error al guardar la tarea.', 3000, 'error');
+            }
+        });
+    }
+    
+    // Event listeners para filtros
+    if (busquedaInput) {
+        busquedaInput.addEventListener('input', async () => {
+            await renderizarTareas(busquedaInput.value, responsableFiltroGlobal, prioridadFiltroGlobal);
+        });
+    }
+    
+    if (responsableFiltro) {
+        responsableFiltro.addEventListener('change', async () => {
+            responsableFiltroGlobal = responsableFiltro.value;
+            await renderizarTareas(busquedaInput.value, responsableFiltroGlobal, prioridadFiltroGlobal);
+        });
+    }
+    
+    if (prioridadFiltro) {
+        prioridadFiltro.addEventListener('change', async () => {
+            prioridadFiltroGlobal = prioridadFiltro.value;
+            await renderizarTareas(busquedaInput.value, responsableFiltroGlobal, prioridadFiltroGlobal);
+        });
+    }
+    
+    // Event listeners para botones del modal
+    document.getElementById('btn-editar-tarea')?.addEventListener('click', () => {
+        cambiarModo('edicion');
+    });
+    
+    document.getElementById('btn-eliminar-tarea')?.addEventListener('click', () => {
+        if (tareaActual) {
+            eliminarTarea(tareaActual._id);
+            ocultarModal();
         }
     });
+    
+    // Event listener para agregar comentarios
+    document.getElementById('btn-agregar-comentario')?.addEventListener('click', async () => {
+        if (tareaActual) {
+            await agregarComentario(tareaActual._id);
+        }
+    });
+    
+    // Event listener para cerrar sesión
+    btnCerrarSesion?.addEventListener('click', cerrarSesion);
+    
+    // Verificar si hay un equipo guardado
+    const equipoGuardado = localStorage.getItem('equipoActual');
+    const usuarioGuardado = localStorage.getItem('currentUser');
+    if (equipoGuardado && usuarioGuardado) {
+        equipoActual = JSON.parse(equipoGuardado);
+        currentUser = JSON.parse(usuarioGuardado);
+        equipoActualSpan.textContent = equipoActual.nombre;
+        
+        // Mostrar nombre del usuario
+        if (usuarioActualSpan) {
+            usuarioActualSpan.textContent = currentUser.nombre;
+        }
+        
+        // Cargar usuarios y miembros del equipo desde la API
+        (async () => {
+            try {
+                // Cargar usuarios para los avatares
+                const responseUsuarios = await fetch('http://localhost:3000/api/usuarios');
+                usuarios = await responseUsuarios.json();
+                console.log('Usuarios cargados en sesión restaurada:', usuarios.length);
+                
+                // Obtener miembros del equipo
+                const response = await fetch(EQUIPOS_API_URL);
+                const equipos = await response.json();
+                const equipoCompleto = equipos.find(e => e._id === equipoActual._id);
+                
+                if (equipoCompleto && equipoCompleto.miembros) {
+                    actualizarResponsables(equipoCompleto.miembros);
+                } else {
+                    console.error('No se encontró el equipo o sus miembros');
+                    actualizarResponsables([]);
+                }
+            } catch (error) {
+                console.error('Error al obtener datos en sesión restaurada:', error);
+                actualizarResponsables([]);
+            }
+        })();
+        
+        app.style.display = 'block';
+        renderizarTareas();
+    }
+    
+    // Inicializar acceso
+    await initializeAccess();
+    
+    console.log('Initialization complete');
 });

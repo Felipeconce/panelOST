@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Limpiar Tareas</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .tarea {
+            border: 1px solid #ddd;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 5px;
+            background: #f9f9f9;
+        }
+        .tarea-javiera {
+            border-color: #ff6b6b;
+            background: #ffe6e6;
+        }
+        button {
+            background: #dc3545;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background: #c82333;
+        }
+        .btn-success {
+            background: #28a745;
+        }
+        .btn-success:hover {
+            background: #218838;
+        }
+        .btn-primary {
+            background: #007bff;
+        }
+        .btn-primary:hover {
+            background: #0056b3;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧹 Limpiar Tareas Problemáticas</h1>
+        
+        <div id="tareas-container">
+            <p>Cargando tareas...</p>
+        </div>
+        
+        <div id="acciones" style="margin-top: 20px;">
+            <button onclick="eliminarTareasJaviera()" class="btn-danger">🗑️ Eliminar Tareas de Javiera</button>
+            <button onclick="eliminarTodas()" class="btn-danger">🗑️ Eliminar Todas las Tareas</button>
+            <button onclick="recargar()" class="btn-primary">🔄 Recargar</button>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:3000/api/tareas';
+        
+        async function cargarTareas() {
+            try {
+                const response = await fetch(API_URL);
+                const tareas = await response.json();
+                
+                const container = document.getElementById('tareas-container');
+                
+                if (tareas.length === 0) {
+                    container.innerHTML = '<p>✅ No hay tareas en el sistema</p>';
+                    return;
+                }
+                
+                let html = `<h2>📋 Tareas encontradas: ${tareas.length}</h2>`;
+                
+                tareas.forEach((tarea, index) => {
+                    const esJaviera = tarea.responsable === 'Javiera Follert';
+                    const clase = esJaviera ? 'tarea tarea-javiera' : 'tarea';
+                    
+                    html += `
+                        <div class="${clase}">
+                            <h3>${tarea.nombre}</h3>
+                            <p><strong>Responsable:</strong> ${tarea.responsable}</p>
+                            <p><strong>Estado:</strong> ${tarea.estado}</p>
+                            <p><strong>Fecha:</strong> ${tarea.fecha}</p>
+                            <p><strong>Prioridad:</strong> ${tarea.prioridad}</p>
+                            <p><strong>ID:</strong> ${tarea._id}</p>
+                            ${esJaviera ? '<p style="color: red; font-weight: bold;">⚠️ TAREA DE JAVIERA</p>' : ''}
+                        </div>
+                    `;
+                });
+                
+                container.innerHTML = html;
+                
+            } catch (error) {
+                console.error('Error:', error);
+                document.getElementById('tareas-container').innerHTML = 
+                    '<p style="color: red;">❌ Error al cargar tareas. Asegúrate de que el servidor esté corriendo.</p>';
+            }
+        }
+        
+        async function eliminarTareasJaviera() {
+            if (!confirm('¿Estás seguro de que quieres eliminar todas las tareas de Javiera?')) return;
+            
+            try {
+                const response = await fetch(API_URL);
+                const tareas = await response.json();
+                const tareasJaviera = tareas.filter(t => t.responsable === 'Javiera Follert');
+                
+                if (tareasJaviera.length === 0) {
+                    alert('No hay tareas de Javiera para eliminar');
+                    return;
+                }
+                
+                let eliminadas = 0;
+                for (const tarea of tareasJaviera) {
+                    const deleteResponse = await fetch(`${API_URL}/${tarea._id}`, {
+                        method: 'DELETE'
+                    });
+                    if (deleteResponse.ok) {
+                        eliminadas++;
+                    }
+                }
+                
+                alert(`✅ Se eliminaron ${eliminadas} tareas de Javiera`);
+                cargarTareas();
+                
+            } catch (error) {
+                console.error('Error:', error);
+                alert('❌ Error al eliminar tareas');
+            }
+        }
+        
+        async function eliminarTodas() {
+            if (!confirm('¿Estás SEGURO de que quieres eliminar TODAS las tareas? Esta acción no se puede deshacer.')) return;
+            
+            try {
+                const response = await fetch(API_URL);
+                const tareas = await response.json();
+                
+                let eliminadas = 0;
+                for (const tarea of tareas) {
+                    const deleteResponse = await fetch(`${API_URL}/${tarea._id}`, {
+                        method: 'DELETE'
+                    });
+                    if (deleteResponse.ok) {
+                        eliminadas++;
+                    }
+                }
+                
+                alert(`✅ Se eliminaron ${eliminadas} tareas`);
+                cargarTareas();
+                
+            } catch (error) {
+                console.error('Error:', error);
+                alert('❌ Error al eliminar tareas');
+            }
+        }
+        
+        function recargar() {
+            cargarTareas();
+        }
+        
+        // Cargar tareas al iniciar
+        cargarTareas();
+    </script>
+</body>
+</html> 

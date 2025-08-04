@@ -3,145 +3,223 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Panel de Tareas</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <title>OnlineTask - Panel de Tareas Multi-Equipo</title>
     <link rel="stylesheet" href="Style.css">
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
-    <!-- Eliminado el bloque <style> para que solo se use Style.css -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/web-push@8.0.0/lib/web-push.min.js"></script>
 </head>
-
 <body>
-    <div id="password-screen" class="password-screen">
-        <div class="password-modal">
-            <h2>Acceso Requerido</h2>
-            <div class="password-input-container">
-                <input type="password" id="password-input" placeholder="Ingresa la clave de acceso" autocomplete="off">
-                <i class="fas fa-eye-slash toggle-password" id="toggle-password-visibility"></i>
+    <!-- Modal de Acceso -->
+    <div id="modalAcceso" class="modal" style="display: flex;">
+        <div class="modal-content">
+            <h2>Iniciar Sesión</h2>
+            <div class="access-form">
+                <div class="input-group">
+                    <i class="fas fa-envelope"></i>
+                    <input type="email" id="emailAcceso" placeholder="Ingresa tu email" required>
+                </div>
+                <div class="input-group">
+                    <i class="fas fa-lock"></i>
+                    <input type="password" id="passwordAcceso" placeholder="Ingresa tu contraseña" required>
+                </div>
+                <button id="btnAcceder" class="btn-primary">Iniciar Sesión</button>
+                <div style="margin-top: 15px; text-align: center;">
+                    <a href="admin.html" style="color: var(--electric-blue); text-decoration: none; font-size: 14px;">
+                        <i class="fas fa-cog"></i> Panel de Administración
+                    </a>
+                </div>
             </div>
-            <p id="password-error" class="password-error" style="display: none;">Clave incorrecta. Intenta de nuevo.</p>
-            <button id="access-button">Acceder</button>
         </div>
     </div>
 
-    <div class="app-container" style="display: none;">
-
-        <h1>OnlineTask</h1>
-
-        <div class="segmentadores">
-            <button class="btn-segmentador" data-responsable="Todos" aria-label="Mostrar todas las tareas">
-                <div class="segmentador-contenido">
-                    <i class="fas fa-users"></i>
-                    <div class="segmentador-textos">
-                        <span>Todos <span class="contador" id="cont-todos"></span></span>
-                        <div class="mini-barra-y-porcentaje">
-                            <div class="mini-barra-externa"><div class="mini-barra-interna" id="mini-barra-todos"></div></div>
-                            <span class="mini-porcentaje" id="mini-porcentaje-todos"></span>
-                        </div>
-                    </div>
-                </div>
-            </button>
-            <button class="btn-segmentador" data-responsable="Daniel Escobar" aria-label="Filtrar tareas de Daniel Escobar">
-                <div class="segmentador-contenido">
-                    <img src="img/daniel.png" alt="Daniel Escobar" class="avatar-segmentador">
-                    <div class="segmentador-textos">
-                        <span><span class="nombre-segmentador">Daniel</span> <span class="contador" id="cont-daniel"></span></span>
-                        <div class="mini-barra-y-porcentaje">
-                            <div class="mini-barra-externa"><div class="mini-barra-interna" id="mini-barra-daniel"></div></div>
-                            <span class="mini-porcentaje" id="mini-porcentaje-daniel"></span>
-                        </div>
-                    </div>
-                </div>
-            </button>
-            <button class="btn-segmentador" data-responsable="Javiera Follert" aria-label="Filtrar tareas de Javiera Follert">
-                <div class="segmentador-contenido">
-                    <img src="img/javiera.png" alt="Javiera Follert" class="avatar-segmentador">
-                    <div class="segmentador-textos">
-                        <span><span class="nombre-segmentador">Javiera</span> <span class="contador" id="cont-javiera"></span></span>
-                        <div class="mini-barra-y-porcentaje">
-                            <div class="mini-barra-externa"><div class="mini-barra-interna" id="mini-barra-javiera"></div></div>
-                            <span class="mini-porcentaje" id="mini-porcentaje-javiera"></span>
-                        </div>
-                    </div>
-                </div>
-            </button>
-            <button class="btn-segmentador" data-responsable="Juan Felipe Peña" aria-label="Filtrar tareas de Juan Felipe Peña">
-                <div class="segmentador-contenido">
-                    <img src="img/juan.png" alt="Juan Felipe Peña" class="avatar-segmentador">
-                    <div class="segmentador-textos">
-                        <span><span class="nombre-segmentador">Juan</span> <span class="contador" id="cont-juan"></span></span>
-                        <div class="mini-barra-y-porcentaje">
-                            <div class="mini-barra-externa"><div class="mini-barra-interna" id="mini-barra-juan"></div></div>
-                            <span class="mini-porcentaje" id="mini-porcentaje-juan"></span>
-                        </div>
-                    </div>
-                </div>
-            </button>
-            <button class="btn-segmentador" data-responsable="Alvaro Opazo" aria-label="Filtrar tareas de Alvaro Opazo">
-                <div class="segmentador-contenido">
-                    <img src="img/alvaro.png" alt="Alvaro Opazo" class="avatar-segmentador">
-                    <div class="segmentador-textos">
-                        <span><span class="nombre-segmentador">Alvaro</span> <span class="contador" id="cont-alvaro"></span></span>
-                        <div class="mini-barra-y-porcentaje">
-                            <div class="mini-barra-externa"><div class="mini-barra-interna" id="mini-barra-alvaro"></div></div>
-                            <span class="mini-porcentaje" id="mini-porcentaje-alvaro"></span>
-                        </div>
-                    </div>
-                </div>
-            </button>
-            <button class="btn-segmentador" data-responsable="Rocío Fernández" aria-label="Filtrar tareas de Rocío Fernández">
-                <div class="segmentador-contenido">
-                    <img src="img/rocio.png" alt="Rocío Fernández" class="avatar-segmentador">
-                    <div class="segmentador-textos">
-                        <span><span class="nombre-segmentador">Rocío</span> <span class="contador" id="cont-rocio"></span></span>
-                        <div class="mini-barra-y-porcentaje">
-                            <div class="mini-barra-externa"><div class="mini-barra-interna" id="mini-barra-rocio"></div></div>
-                            <span class="mini-porcentaje" id="mini-porcentaje-rocio"></span>
-                        </div>
-                    </div>
-                </div>
-            </button>
+    <!-- Modal de Selección de Equipo -->
+    <div id="modalEquipo" class="modal" style="display: none;">
+        <div class="modal-content">
+            <h2>Selecciona tu Equipo</h2>
+            <div id="equipos-container" class="equipos-grid">
+                <!-- Los equipos se cargarán dinámicamente -->
+            </div>
         </div>
+    </div>
 
+    <div id="app" style="display: none;">
         <header class="app-header">
-            <button id="btn-add-task" class="btn-add" aria-label="Añadir nueva tarea"><i class="fas fa-plus"></i> Añadir Tarea</button>
+            <div class="header-top">
+                <h1>OnlineTask</h1>
+                <div class="header-user-info">
+                    <div class="equipo-selector" style="display: none;">
+                        <button id="btn-cambiar-equipo" class="btn-equipo">
+                            <i class="fas fa-users"></i>
+                            <span id="equipo-actual">Seleccionar Equipo</span>
+                            <i class="fas fa-chevron-down"></i>
+                        </button>
+                    </div>
+                    <div class="user-session">
+                        <button id="btn-notificaciones" class="btn-notifications" title="Activar notificaciones" style="display: none;">
+                            <i class="fas fa-bell"></i>
+                        </button>
+                        <span id="usuario-actual" class="usuario-nombre"></span>
+                        <button id="btn-cerrar-sesion" class="btn-logout" title="Cerrar sesión">
+                            <i class="fas fa-sign-out-alt"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="progress-cards">
+                <div class="progress-card" data-responsable="todos">
+                    <div class="card-header">
+                        <i class="fas fa-users"></i>
+                        <span>Todos</span>
+                    </div>
+                    <div class="progress-info">
+                        <span class="task-count">0/0</span>
+                        <div class="progress-bar">
+                            <div class="progress-fill" style="width: 0%"></div>
+                        </div>
+                        <span class="progress-percentage">0%</span>
+                    </div>
+                </div>
+                
+                <div class="progress-card" data-responsable="Daniel Escobar">
+                    <div class="card-header">
+                        <img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTAiIGhlaWdodD0iNTAiIHZpZXdCb3g9IjAgMCA1MCA1MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyNSIgY3k9IjI1IiByPSIyMCIgZmlsbD0iI0ZGNkI2QiIvPjxjaXJjbGUgY3g9IjIwIiBjeT0iMjAiIHI9IjIiIGZpbGw9ImJsYWNrIi8+PGNpcmNsZSBjeD0iMzAiIGN5PSIyMCIgcj0iMiIgZmlsbD0iYmxhY2siLz48cGF0aCBkPSJNMjAgMzBRMjUgMzUgMzAgMzAiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0ibm9uZSIvPjwvc3ZnPg==" alt="Daniel" class="user-avatar">
+                        <span>Daniel</span>
+                    </div>
+                    <div class="progress-info">
+                        <span class="task-count">0/0</span>
+                        <div class="progress-bar">
+                            <div class="progress-fill" style="width: 0%"></div>
+                        </div>
+                        <span class="progress-percentage">0%</span>
+                    </div>
+                </div>
+                
+                <div class="progress-card" data-responsable="Javiera Follert">
+                    <div class="card-header">
+                        <img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTAiIGhlaWdodD0iNTAiIHZpZXdCb3g9IjAgMCA1MCA1MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyNSIgY3k9IjI1IiByPSIyMCIgZmlsbD0iIzQyQzNGQSIvPjxjaXJjbGUgY3g9IjIwIiBjeT0iMjAiIHI9IjIiIGZpbGw9ImJsYWNrIi8+PGNpcmNsZSBjeD0iMzAiIGN5PSIyMCIgcj0iMiIgZmlsbD0iYmxhY2siLz48cGF0aCBkPSJNMjAgMzBRMjUgMzUgMzAgMzAiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0ibm9uZSIvPjwvc3ZnPg==" alt="Javiera" class="user-avatar">
+                        <span>Javiera</span>
+                    </div>
+                    <div class="progress-info">
+                        <span class="task-count">0/0</span>
+                        <div class="progress-bar">
+                            <div class="progress-fill" style="width: 0%"></div>
+                        </div>
+                        <span class="progress-percentage">0%</span>
+                    </div>
+                </div>
+                
+                <div class="progress-card" data-responsable="Juan Felipe Peña">
+                    <div class="card-header">
+                        <img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTAiIGhlaWdodD0iNTAiIHZpZXdCb3g9IjAgMCA1MCA1MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyNSIgY3k9IjI1IiByPSIyMCIgZmlsbD0iI0ZGRDcwMCIvPjxjaXJjbGUgY3g9IjIwIiBjeT0iMjAiIHI9IjIiIGZpbGw9ImJsYWNrIi8+PGNpcmNsZSBjeD0iMzAiIGN5PSIyMCIgcj0iMiIgZmlsbD0iYmxhY2siLz48cGF0aCBkPSJNMjAgMzBRMjUgMzUgMzAgMzAiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0ibm9uZSIvPjwvc3ZnPg==" alt="Juan" class="user-avatar">
+                        <span>Juan</span>
+                    </div>
+                    <div class="progress-info">
+                        <span class="task-count">0/0</span>
+                        <div class="progress-bar">
+                            <div class="progress-fill" style="width: 0%"></div>
+                        </div>
+                        <span class="progress-percentage">0%</span>
+                    </div>
+                </div>
+                
+                <div class="progress-card" data-responsable="Alvaro Opazo">
+                    <div class="card-header">
+                        <img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTAiIGhlaWdodD0iNTAiIHZpZXdCb3g9IjAgMCA1MCA1MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyNSIgY3k9IjI1IiByPSIyMCIgZmlsbD0iIzAwMDAwMCIvPjxjaXJjbGUgY3g9IjIwIiBjeT0iMjAiIHI9IjIiIGZpbGw9IndoaXRlIi8+PGNpcmNsZSBjeD0iMzAiIGN5PSIyMCIgcj0iMiIgZmlsbD0id2hpdGUiLz48cGF0aCBkPSJNMjAgMzBRMjUgMzUgMzAgMzAiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0ibm9uZSIvPjwvc3ZnPg==" alt="Alvaro" class="user-avatar">
+                        <span>Alvaro</span>
+                    </div>
+                    <div class="progress-info">
+                        <span class="task-count">0/0</span>
+                        <div class="progress-bar">
+                            <div class="progress-fill" style="width: 0%"></div>
+                        </div>
+                        <span class="progress-percentage">0%</span>
+                    </div>
+                </div>
+                
+                <div class="progress-card" data-responsable="Rocío Fernández">
+                    <div class="card-header">
+                        <img src="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTAiIGhlaWdodD0iNTAiIHZpZXdCb3g9IjAgMCA1MCA1MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyNSIgY3k9IjI1IiByPSIyMCIgZmlsbD0iI0ZGRDcwMCIvPjxjaXJjbGUgY3g9IjIwIiBjeT0iMjAiIHI9IjIiIGZpbGw9ImJsYWNrIi8+PGNpcmNsZSBjeD0iMzAiIGN5PSIyMCIgcj0iMiIgZmlsbD0iYmxhY2siLz48cGF0aCBkPSJNMjAgMzBRMjUgMzUgMzAgMzAiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0ibm9uZSIvPjwvc3ZnPg==" alt="Rocío" class="user-avatar">
+                        <span>Rocío</span>
+                    </div>
+                    <div class="progress-info">
+                        <span class="task-count">0/0</span>
+                        <div class="progress-bar">
+                            <div class="progress-fill" style="width: 0%"></div>
+                        </div>
+                        <span class="progress-percentage">0%</span>
+                    </div>
+                </div>
+            </div>
+            
             <div class="header-actions">
                 <div class="search-input-container">
                     <i class="fas fa-search"></i>
-                    <input type="text" id="busquedaTarea" placeholder="Buscar tarea...">
+                    <input type="text" id="busquedaInput" placeholder="Buscar tarea..." aria-label="Buscar tarea">
                 </div>
-                <select id="filtroEstado" class="filter-select" aria-label="Filtrar por estado">
-                    <option value="Todos">Estado: Todos</option>
-                    <option value="pendiente">Pendiente</option>
-                    <option value="proceso">En Proceso</option>
-                    <option value="completada">Completada</option>
-                </select>
-                <select id="filtroPrioridad" class="filter-select" aria-label="Filtrar por prioridad">
-                    <option value="Todos">Prioridad: Todas</option>
-                    <option value="alta">Alta</option>
-                    <option value="media">Media</option>
-                    <option value="baja">Baja</option>
-                </select>
+                <div class="filter-container">
+                    <select id="responsableFiltro" aria-label="Filtrar por responsable">
+                        <option value="">Responsable: Todos</option>
+                        <!-- Los responsables se cargarán dinámicamente -->
+                    </select>
+                </div>
+                <div class="filter-container">
+                    <select id="prioridadFiltro" aria-label="Filtrar por prioridad">
+                        <option value="">Prioridad: Todas</option>
+                        <option value="alta">Alta</option>
+                        <option value="media">Media</option>
+                        <option value="baja">Baja</option>
+                    </select>
+                </div>
             </div>
         </header>
 
-        <main class="tasks-board">
-            <table role="table" aria-label="Lista de tareas">
-                <thead>
-                    <tr role="row">
-                        <th class="sortable" data-sort="nombre" scope="col">TAREA <span class="sort-indicator fas fa-sort"></span></th>
-                        <th class="sortable" data-sort="creada" scope="col">CREADA <span class="sort-indicator fas fa-sort"></span></th>
-                        <th class="sortable" data-sort="responsable" scope="col">RESPONSABLE <span class="sort-indicator fas fa-sort"></span></th>
-                        <th class="sortable" data-sort="fecha" scope="col">PLAZO <span class="sort-indicator fas fa-sort"></span></th>
-                        <th class="sortable" data-sort="prioridad" scope="col">PRIORIDAD <span class="sort-indicator fas fa-sort"></span></th>
-                        <th class="sortable" data-sort="estado" scope="col">ESTADO <span class="sort-indicator fas fa-sort"></span></th>
-                        <th scope="col">COMENTARIOS</th>
-                        <th scope="col">ACCIONES</th>
-                    </tr>
-                </thead>
-                <tbody>
+        <main class="kanban-board">
+            <div class="kanban-column" data-estado="pendiente">
+                <div class="column-header">
+                    <h3><i class="fas fa-clock"></i> En Cola</h3>
+                    <span class="task-count" id="count-pendiente">0</span>
+                </div>
+                <div class="column-content" id="column-pendiente">
+                    <div class="add-task-placeholder">
+                        <button class="btn-add-column" data-estado="pendiente">
+                            <i class="fas fa-plus"></i> Agregar Tarea
+                        </button>
+                    </div>
                     <!-- Las tareas se renderizan dinámicamente -->
-                </tbody>
-            </table>
+                </div>
+            </div>
+            
+            <div class="kanban-column" data-estado="proceso">
+                <div class="column-header">
+                    <h3><i class="fas fa-play"></i> En Proceso</h3>
+                    <span class="task-count" id="count-proceso">0</span>
+                </div>
+                <div class="column-content" id="column-proceso">
+                    <div class="add-task-placeholder">
+                        <button class="btn-add-column" data-estado="proceso">
+                            <i class="fas fa-plus"></i> Agregar Tarea
+                        </button>
+                    </div>
+                    <!-- Las tareas se renderizan dinámicamente -->
+                </div>
+            </div>
+            
+            <div class="kanban-column" data-estado="completada">
+                <div class="column-header">
+                    <h3><i class="fas fa-check-circle"></i> Completada</h3>
+                    <span class="task-count" id="count-completada">0</span>
+                </div>
+                <div class="column-content" id="column-completada">
+                    <div class="add-task-placeholder">
+                        <button class="btn-add-column" data-estado="completada">
+                            <i class="fas fa-plus"></i> Agregar Tarea
+                        </button>
+                    </div>
+                    <!-- Las tareas se renderizan dinámicamente -->
+                </div>
+            </div>
+            
             <div id="no-tasks-message" class="no-tasks-message" style="display: none;">
                 <p><i class="fas fa-box-open"></i> No hay tareas que coincidan con tus criterios.</p>
             </div>
@@ -149,60 +227,101 @@
 
     </div>
 
-    <!-- Modal para añadir tarea -->
+    <!-- Modal unificado para tareas -->
     <div id="modalTarea" class="modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-tarea">
         <div class="modal-content">
             <span class="close" id="cerrarModal" aria-label="Cerrar modal">&times;</span>
             <h2 id="titulo-modal-tarea">Nueva Tarea</h2>
-            <form id="formTarea">
-                <div id="mensajeError" class="mensaje-error" style="display: none;"></div>
-                <label>Nombre de la tarea:</label>
-                <input type="text" id="nombreTarea" required>
-                <label>Responsable:</label>
-                <select id="responsableTarea" required>
-                    <option value="Daniel Escobar">Daniel Escobar</option>
-                    <option value="Javiera Follert">Javiera Follert</option>
-                    <option value="Juan Felipe Peña">Juan Felipe Peña</option>
-                    <option value="Alvaro Opazo">Alvaro Opazo</option>
-                    <option value="Rocío Fernández">Rocío Fernández</option>
-                </select>
-                <label>Fecha:</label>
-                <input type="date" id="fechaTarea" required>
-                <label>Prioridad:</label>
-                <select id="prioridadTarea">
-                    <option value="alta">Alta</option>
-                    <option value="media">Media</option>
-                    <option value="baja">Baja</option>
-                </select>
-                <label>Estado:</label>
-                <select id="estadoTarea">
-                    <option value="pendiente">Pendiente</option>
-                    <option value="proceso">En Proceso</option>
-                    <option value="completada">Completada</option>
-                </select>
-                <label>Comentarios:</label>
-                <textarea id="comentariosTarea" rows="3" placeholder="Agrega comentarios o notas..." style="resize:vertical;"></textarea>
-                <button type="submit" class="btn-guardar" aria-label="Guardar tarea">Guardar</button>
-            </form>
+            
+            <!-- Modo Vista -->
+            <div id="modo-vista" class="modo-vista" style="display: none;">
+                <div class="task-info-card">
+                    <div class="task-header">
+                        <h3 id="task-nombre">Nombre de la tarea</h3>
+                        <span id="task-prioridad" class="priority-badge">Alta</span>
+                    </div>
+                    <div class="task-details">
+                        <div class="detail-item">
+                            <i class="fas fa-user"></i>
+                            <span id="task-responsable">Responsable</span>
+                        </div>
+                        <div class="detail-item">
+                            <i class="fas fa-calendar"></i>
+                            <span id="task-fecha">Fecha</span>
+                        </div>
+                        <div class="detail-item">
+                            <i class="fas fa-tasks"></i>
+                            <span id="task-estado">Estado</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="comments-section">
+                    <h4><i class="fas fa-comments"></i> Comentarios</h4>
+                    <div id="comentarios-lista" class="comments-list"></div>
+                    <div class="add-comment-section">
+                        <textarea id="nuevoComentario" placeholder="Agregar un comentario..." rows="2"></textarea>
+                        <button id="btn-agregar-comentario" class="btn-secondary">
+                            <i class="fas fa-plus"></i> Agregar Comentario
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="modal-actions">
+                    <button id="btn-editar-tarea" class="btn-secondary">
+                        <i class="fas fa-edit"></i> Editar
+                    </button>
+                    <button id="btn-eliminar-tarea" class="btn-danger">
+                        <i class="fas fa-trash"></i> Eliminar
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Modo Edición -->
+            <div id="modo-edicion" class="modo-edicion">
+                <form id="formTarea">
+                    <div id="mensajeError" class="mensaje-error" style="display: none;"></div>
+                    
+                    <div class="form-row">
+                        <label>Nombre de la tarea:</label>
+                        <input type="text" id="nombreTarea" required>
+                    </div>
+                    
+                    <div class="form-row-half">
+                        <label>Responsable:</label>
+                        <select id="responsableTarea" required>
+                            <!-- Los responsables se cargarán dinámicamente según el equipo -->
+                        </select>
+                    </div>
+                    
+                    <div class="form-row-half">
+                        <label>Fecha:</label>
+                        <input type="date" id="fechaTarea" required>
+                    </div>
+                    
+                    <div class="form-row-half">
+                        <label>Prioridad:</label>
+                        <select id="prioridadTarea">
+                            <option value="alta">Alta</option>
+                            <option value="media">Media</option>
+                            <option value="baja">Baja</option>
+                        </select>
+                    </div>
+                    <div class="form-row">
+                        <label>Comentarios:</label>
+                        <textarea id="comentariosTarea" rows="3" placeholder="Agrega comentarios o notas..."></textarea>
+                    </div>
+                    
+                    <div class="form-row">
+                        <button type="submit" class="btn-guardar" aria-label="Guardar tarea">
+                            <i class="fas fa-save"></i> Guardar
+                        </button>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
-    <div id="modalDetalleTarea" class="modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-detalle">
-        <div class="modal-content" style="max-width:600px;">
-            <span class="close" id="cerrarModalDetalle" aria-label="Cerrar modal">&times;</span>
-            <h2 id="titulo-modal-detalle">Detalle de Tarea</h2>
-            <div id="detalle-tarea-campos"></div>
-            <h3>Comentarios</h3>
-            <div id="detalle-tarea-comentarios" class="comment-history"></div>
-            <form id="formNuevoComentario" style="margin-top:20px;">
-                <label>Nuevo comentario:</label>
-                <textarea id="nuevoComentarioTexto" rows="2" style="width:100%;resize:vertical;"></textarea>
-                <label style="margin-top:10px;display:block;">Imagen (opcional):</label>
-                <input type="file" id="nuevoComentarioImagen" accept="image/*" style="margin-bottom:10px;">
-                <button type="submit" class="btn-guardar" style="margin-top:10px;">Agregar comentario</button>
-            </form>
-        </div>
-    </div>
-    <div id="toast-notificacion" class="toast"></div>
-    <script src="script.js"></script>
+
+    <script src="script.js?v=11"></script>
 </body>
 </html>

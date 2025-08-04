@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Admin</title>
+</head>
+<body>
+    <h1>Test de Carga de Equipos</h1>
+    <div id="resultado"></div>
+    
+    <script>
+        async function testCargarEquipos() {
+            try {
+                console.log('Probando carga de equipos...');
+                const response = await fetch('http://localhost:3000/api/equipos');
+                console.log('Status:', response.status);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const equipos = await response.json();
+                console.log('Equipos recibidos:', equipos);
+                
+                const resultado = document.getElementById('resultado');
+                resultado.innerHTML = `
+                    <h2>Equipos encontrados: ${equipos.length}</h2>
+                    <ul>
+                        ${equipos.map(equipo => `
+                            <li><strong>${equipo.nombre}</strong> - ${equipo.descripcion} (${equipo.miembros.length} miembros)</li>
+                        `).join('')}
+                    </ul>
+                `;
+                
+            } catch (error) {
+                console.error('Error:', error);
+                document.getElementById('resultado').innerHTML = `<p style="color: red;">Error: ${error.message}</p>`;
+            }
+        }
+        
+        // Ejecutar test al cargar
+        document.addEventListener('DOMContentLoaded', testCargarEquipos);
+    </script>
+</body>
+</html> 

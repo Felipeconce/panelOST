@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Obtener IDs de Equipos</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+        }
+        .equipo {
+            margin: 10px 0;
+            padding: 15px;
+            border: 1px solid #e0e7ff;
+            border-radius: 8px;
+            background: #f8f9fa;
+        }
+        .equipo h3 {
+            margin: 0 0 10px 0;
+            color: #0242AB;
+        }
+        .equipo p {
+            margin: 5px 0;
+            font-family: monospace;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>IDs de Equipos</h1>
+        <div id="equipos"></div>
+    </div>
+
+    <script>
+        async function cargarEquipos() {
+            try {
+                const response = await fetch('http://localhost:3000/api/equipos');
+                const equipos = await response.json();
+                
+                const container = document.getElementById('equipos');
+                container.innerHTML = '';
+                
+                equipos.forEach(equipo => {
+                    const div = document.createElement('div');
+                    div.className = 'equipo';
+                    div.innerHTML = `
+                        <h3>${equipo.nombre}</h3>
+                        <p><strong>ID:</strong> ${equipo._id}</p>
+                        <p><strong>Descripción:</strong> ${equipo.descripcion}</p>
+                        <p><strong>Miembros:</strong> ${equipo.miembros.join(', ')}</p>
+                    `;
+                    container.appendChild(div);
+                });
+            } catch (error) {
+                console.error('Error:', error);
+                document.getElementById('equipos').innerHTML = '<p>Error al cargar equipos</p>';
+            }
+        }
+        
+        cargarEquipos();
+    </script>
+</body>
+</html> 

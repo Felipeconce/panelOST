@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crear Usuarios de Prueba</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #0242AB;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .btn {
+            background: linear-gradient(135deg, #0242AB, #1e40af);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 12px 24px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin: 10px;
+        }
+        .btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(2,66,171,0.25);
+        }
+        .btn-danger {
+            background: linear-gradient(135deg, #dc2626, #b91c1c);
+        }
+        .btn-danger:hover {
+            box-shadow: 0 4px 12px rgba(220,38,38,0.25);
+        }
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 8px;
+            background: #f8f9fa;
+            border-left: 4px solid #0242AB;
+        }
+        .success {
+            background: #d4edda;
+            border-left-color: #28a745;
+        }
+        .error {
+            background: #f8d7da;
+            border-left-color: #dc3545;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1><i class="fas fa-users"></i> Crear Usuarios de Prueba</h1>
+        
+        <p>Esta página creará usuarios de prueba para el sistema de autenticación.</p>
+        
+        <div style="text-align: center; margin: 30px 0;">
+            <button class="btn" onclick="crearUsuariosDesarrollo()">
+                <i class="fas fa-code"></i> Crear Usuarios Equipo Desarrollo
+            </button>
+            
+            <button class="btn" onclick="crearUsuariosMarketing()">
+                <i class="fas fa-bullhorn"></i> Crear Usuarios Equipo Marketing
+            </button>
+            
+            <button class="btn" onclick="crearUsuariosVentas()">
+                <i class="fas fa-chart-line"></i> Crear Usuarios Equipo Ventas
+            </button>
+            
+            <button class="btn btn-danger" onclick="limpiarUsuarios()">
+                <i class="fas fa-trash"></i> Limpiar Todos los Usuarios
+            </button>
+        </div>
+        
+        <div id="resultado"></div>
+    </div>
+
+    <script>
+        const usuariosDesarrollo = [
+            { email: 'daniel@empresa.com', nombre: 'Daniel Escobar', password: 'daniel123', equipoId: '688e6650944b744ecf0458c3' },
+            { email: 'javiera@empresa.com', nombre: 'Javiera Follert', password: 'javiera123', equipoId: '688e6650944b744ecf0458c3' },
+            { email: 'juan@empresa.com', nombre: 'Juan Felipe Peña', password: 'juan123', equipoId: '688e6650944b744ecf0458c3' },
+            { email: 'alvaro@empresa.com', nombre: 'Alvaro Opazo', password: 'alvaro123', equipoId: '688e6650944b744ecf0458c3' },
+            { email: 'rocio@empresa.com', nombre: 'Rocío Fernández', password: 'rocio123', equipoId: '688e6650944b744ecf0458c3' }
+        ];
+
+        // Por ahora solo creamos usuarios para el equipo de desarrollo
+        // Los otros equipos se crearán desde el panel de administración
+        const usuariosMarketing = [
+            { email: 'ana@empresa.com', nombre: 'Ana García', password: 'ana123', equipoId: '688e6650944b744ecf0458c3' },
+            { email: 'carlos@empresa.com', nombre: 'Carlos López', password: 'carlos123', equipoId: '688e6650944b744ecf0458c3' },
+            { email: 'maria@empresa.com', nombre: 'María Rodríguez', password: 'maria123', equipoId: '688e6650944b744ecf0458c3' }
+        ];
+
+        const usuariosVentas = [
+            { email: 'pedro@empresa.com', nombre: 'Pedro Sánchez', password: 'pedro123', equipoId: '688e6650944b744ecf0458c3' },
+            { email: 'laura@empresa.com', nombre: 'Laura Torres', password: 'laura123', equipoId: '688e6650944b744ecf0458c3' },
+            { email: 'roberto@empresa.com', nombre: 'Roberto Jiménez', password: 'roberto123', equipoId: '688e6650944b744ecf0458c3' }
+        ];
+
+        async function crearUsuarios(usuarios, equipoNombre) {
+            const resultado = document.getElementById('resultado');
+            resultado.innerHTML = `<div class="result">Creando usuarios para ${equipoNombre}...</div>`;
+            
+            let exitosos = 0;
+            let errores = 0;
+            
+            for (const usuario of usuarios) {
+                try {
+                    const response = await fetch('http://localhost:3000/api/usuarios', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(usuario)
+                    });
+                    
+                    if (response.ok) {
+                        exitosos++;
+                    } else {
+                        const error = await response.json();
+                        if (error.error === 'El email ya está registrado') {
+                            exitosos++; // Consideramos que ya existe como éxito
+                        } else {
+                            errores++;
+                        }
+                    }
+                } catch (error) {
+                    errores++;
+                }
+            }
+            
+            resultado.innerHTML = `
+                <div class="result success">
+                    <h3>✅ Usuarios de ${equipoNombre} creados</h3>
+                    <p>Exitosos: ${exitosos}</p>
+                    <p>Errores: ${errores}</p>
+                    <p><strong>Credenciales de prueba:</strong></p>
+                    <ul>
+                        ${usuarios.map(u => `<li>${u.email} / ${u.password}</li>`).join('')}
+                    </ul>
+                </div>
+            `;
+        }
+
+        async function crearUsuariosDesarrollo() {
+            await crearUsuarios(usuariosDesarrollo, 'Equipo Desarrollo');
+        }
+
+        async function crearUsuariosMarketing() {
+            await crearUsuarios(usuariosMarketing, 'Equipo Marketing');
+        }
+
+        async function crearUsuariosVentas() {
+            await crearUsuarios(usuariosVentas, 'Equipo Ventas');
+        }
+
+        async function limpiarUsuarios() {
+            if (!confirm('¿Estás seguro de eliminar todos los usuarios? Esta acción no se puede deshacer.')) {
+                return;
+            }
+            
+            const resultado = document.getElementById('resultado');
+            resultado.innerHTML = `<div class="result">Eliminando usuarios...</div>`;
+            
+            try {
+                const response = await fetch('http://localhost:3000/api/usuarios/limpiar', {
+                    method: 'DELETE'
+                });
+                
+                if (response.ok) {
+                    resultado.innerHTML = `
+                        <div class="result success">
+                            <h3>✅ Todos los usuarios eliminados</h3>
+                            <p>La base de datos ha sido limpiada.</p>
+                        </div>
+                    `;
+                } else {
+                    resultado.innerHTML = `
+                        <div class="result error">
+                            <h3>❌ Error al limpiar usuarios</h3>
+                            <p>No se pudo eliminar los usuarios.</p>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                resultado.innerHTML = `
+                    <div class="result error">
+                        <h3>❌ Error de conexión</h3>
+                        <p>No se pudo conectar con el servidor.</p>
+                    </div>
+                `;
+            }
+        }
+    </script>
+</body>
+</html> 

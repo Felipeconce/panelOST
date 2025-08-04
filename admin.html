@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin - OnlineTask</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="Style.css">
+    <style>
+        .admin-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .admin-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #e0e7ff;
+        }
+        
+        .admin-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+        }
+        
+        .admin-tab {
+            padding: 12px 24px;
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 600;
+        }
+        
+        .admin-tab.active {
+            background: var(--electric-blue);
+            color: white;
+            border-color: var(--electric-blue);
+        }
+        
+        .admin-content {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+        }
+        
+        .form-section {
+            margin-bottom: 30px;
+        }
+        
+        .form-section h3 {
+            margin-bottom: 20px;
+            color: var(--electric-blue);
+            font-size: 1.5rem;
+        }
+        
+        .form-row {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 15px;
+        }
+        
+        .form-group {
+            flex: 1;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #333;
+        }
+        
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e7ff;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s ease;
+        }
+        
+        .form-group input:focus, .form-group select:focus {
+            outline: none;
+            border-color: var(--electric-blue);
+        }
+        
+        .btn-admin {
+            background: linear-gradient(135deg, var(--electric-blue), #1e40af);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 12px 24px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-admin:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(2,66,171,0.25);
+        }
+        
+        .btn-danger {
+            background: linear-gradient(135deg, #dc2626, #b91c1c);
+        }
+        
+        .btn-danger:hover {
+            box-shadow: 0 4px 12px rgba(220,38,38,0.25);
+        }
+        
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        
+        .data-table th, .data-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #e0e7ff;
+        }
+        
+        .data-table th {
+            background: #f8f9fa;
+            font-weight: 600;
+            color: #333;
+        }
+        
+        .data-table tr:hover {
+            background: #f8f9fa;
+        }
+        
+        .action-buttons {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .btn-small {
+            padding: 6px 12px;
+            font-size: 12px;
+        }
+        
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+    <!-- Modal de Autenticación Admin -->
+    <div id="adminAuthModal" class="modal" style="display: flex;">
+        <div class="modal-content">
+            <h2><i class="fas fa-shield-alt"></i> Acceso Administrativo</h2>
+            <div class="access-form">
+                <div class="input-group">
+                    <i class="fas fa-user-shield"></i>
+                    <input type="text" id="adminUsername" placeholder="Usuario Administrador" required>
+                </div>
+                <div class="input-group">
+                    <i class="fas fa-lock"></i>
+                    <input type="password" id="adminPassword" placeholder="Clave de Acceso" required>
+                </div>
+                <button id="btnAdminLogin" class="btn-primary">Acceder al Panel</button>
+                <div style="margin-top: 15px; text-align: center;">
+                    <a href="index.html" style="color: var(--electric-blue); text-decoration: none; font-size: 14px;">
+                        <i class="fas fa-arrow-left"></i> Volver a la Aplicación
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="adminPanel" style="display: none;">
+        <div class="admin-container">
+            <div class="admin-header">
+                <h1><i class="fas fa-cog"></i> Panel de Administración</h1>
+                <button class="btn-admin" onclick="logout()">
+                    <i class="fas fa-sign-out-alt"></i> Cerrar Sesión
+                </button>
+            </div>
+        
+        <div class="admin-tabs">
+            <div class="admin-tab active" onclick="showTab('equipos')" id="tab-equipos-btn">
+                <i class="fas fa-users"></i> Equipos
+            </div>
+            <div class="admin-tab" onclick="showTab('usuarios')" id="tab-usuarios-btn">
+                <i class="fas fa-user"></i> Usuarios
+            </div>
+            <div class="admin-tab" onclick="showTab('tareas')" id="tab-tareas-btn">
+                <i class="fas fa-tasks"></i> Tareas
+            </div>
+        </div>
+        
+        <!-- Tab Equipos -->
+        <div id="tab-equipos" class="admin-content">
+            <div class="form-section">
+                <h3><i class="fas fa-plus"></i> Crear Nuevo Equipo</h3>
+                <form id="formEquipo">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Nombre del Equipo</label>
+                            <input type="text" id="nombreEquipo" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Descripción</label>
+                            <input type="text" id="descripcionEquipo" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Color</label>
+                            <input type="color" id="colorEquipo" value="#007bff">
+                        </div>
+                    </div>
+                    <button type="submit" class="btn-admin">
+                        <i class="fas fa-save"></i> Crear Equipo
+                    </button>
+                </form>
+            </div>
+            
+            <div class="form-section">
+                <h3><i class="fas fa-list"></i> Equipos Existentes</h3>
+                <table class="data-table" id="tablaEquipos">
+                    <thead>
+                        <tr>
+                            <th>Nombre</th>
+                            <th>Descripción</th>
+                            <th>Miembros</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="equiposList">
+                        <!-- Se llena dinámicamente -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <!-- Tab Usuarios -->
+        <div id="tab-usuarios" class="admin-content hidden">
+            <div class="form-section">
+                <h3><i class="fas fa-user-plus"></i> Crear Nuevo Usuario</h3>
+                <form id="formUsuario">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Email</label>
+                            <input type="email" id="emailUsuario" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Nombre Completo</label>
+                            <input type="text" id="nombreUsuario" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Contraseña</label>
+                            <input type="password" id="passwordUsuario" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Equipo</label>
+                            <select id="equipoUsuario" required>
+                                <option value="">Seleccionar equipo</option>
+                            </select>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn-admin">
+                        <i class="fas fa-save"></i> Crear Usuario
+                    </button>
+                </form>
+            </div>
+            
+            <div class="form-section">
+                <h3><i class="fas fa-list"></i> Usuarios Existentes</h3>
+                <table class="data-table" id="tablaUsuarios">
+                    <thead>
+                        <tr>
+                            <th>Email</th>
+                            <th>Nombre</th>
+                            <th>Equipo</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="usuariosList">
+                        <!-- Se llena dinámicamente -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <!-- Tab Tareas -->
+        <div id="tab-tareas" class="admin-content hidden">
+            <div class="form-section">
+                <h3><i class="fas fa-list"></i> Todas las Tareas</h3>
+                <table class="data-table" id="tablaTareas">
+                    <thead>
+                        <tr>
+                            <th>Tarea</th>
+                            <th>Responsable</th>
+                            <th>Equipo</th>
+                            <th>Estado</th>
+                            <th>Prioridad</th>
+                            <th>Fecha</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tareasList">
+                        <!-- Se llena dinámicamente -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Variables globales
+        let equipos = [];
+        let usuarios = [];
+        let tareas = [];
+        
+        // Inicializar
+        document.addEventListener('DOMContentLoaded', () => {
+            console.log('DOM cargado, iniciando aplicación...');
+            setupEventListeners();
+            cargarDatos();
+        });
+        
+        function setupEventListeners() {
+            document.getElementById('formEquipo').addEventListener('submit', crearEquipo);
+            document.getElementById('formUsuario').addEventListener('submit', crearUsuario);
+        }
+        
+        function cargarEquiposEnSelect() {
+            const selectEquipo = document.getElementById('equipoUsuario');
+            if (!selectEquipo) {
+                console.error('No se encontró el select de equipo');
+                return;
+            }
+            
+            // Limpiar opciones existentes
+            selectEquipo.innerHTML = '<option value="">Seleccionar equipo</option>';
+            
+            // Agregar equipos
+            equipos.forEach(equipo => {
+                const option = document.createElement('option');
+                option.value = equipo._id;
+                option.textContent = equipo.nombre;
+                selectEquipo.appendChild(option);
+            });
+            
+            console.log('Equipos cargados en select:', equipos.length);
+        }
+        
+        async function cargarDatos() {
+            try {
+                console.log('Iniciando carga de datos...');
+                
+                // Cargar equipos
+                console.log('Cargando equipos...');
+                const responseEquipos = await fetch('http://localhost:3000/api/equipos');
+                console.log('Response equipos status:', responseEquipos.status);
+                
+                if (!responseEquipos.ok) {
+                    throw new Error(`Error al cargar equipos: ${responseEquipos.status}`);
+                }
+                
+                equipos = await responseEquipos.json();
+                console.log('Equipos cargados:', equipos);
+                renderizarEquipos();
+                cargarEquiposEnSelect();
+                
+                // Cargar usuarios
+                console.log('Cargando usuarios...');
+                const responseUsuarios = await fetch('http://localhost:3000/api/usuarios');
+                console.log('Response usuarios status:', responseUsuarios.status);
+                
+                if (!responseUsuarios.ok) {
+                    throw new Error(`Error al cargar usuarios: ${responseUsuarios.status}`);
+                }
+                
+                usuarios = await responseUsuarios.json();
+                console.log('Usuarios cargados:', usuarios);
+                renderizarUsuarios();
+                
+                // Cargar tareas
+                console.log('Cargando tareas...');
+                const responseTareas = await fetch('http://localhost:3000/api/tareas-admin');
+                console.log('Response tareas status:', responseTareas.status);
+                
+                if (!responseTareas.ok) {
+                    throw new Error(`Error al cargar tareas: ${responseTareas.status}`);
+                }
+                
+                tareas = await responseTareas.json();
+                console.log('Tareas cargadas:', tareas);
+                renderizarTareas();
+                
+                console.log('Carga de datos completada');
+                
+            } catch (error) {
+                console.error('Error cargando datos:', error);
+                alert('Error al cargar datos: ' + error.message);
+            }
+        }
+        
+        function showTab(tabName) {
+            console.log('Cambiando a tab:', tabName);
+            
+            // Ocultar todas las tabs
+            document.querySelectorAll('.admin-content').forEach(tab => {
+                tab.classList.add('hidden');
+            });
+            
+            // Mostrar la tab seleccionada
+            const targetTab = document.getElementById(`tab-${tabName}`);
+            if (targetTab) {
+                targetTab.classList.remove('hidden');
+                console.log(`Tab ${tabName} mostrada`);
+            } else {
+                console.error(`No se encontró la tab ${tabName}`);
+            }
+            
+            // Actualizar tabs activas
+            document.querySelectorAll('.admin-tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            
+            // Activar el botón correcto
+            const activeButton = document.getElementById(`tab-${tabName}-btn`);
+            if (activeButton) {
+                activeButton.classList.add('active');
+                console.log(`Botón ${tabName} activado`);
+            }
+        }
+        
+        async function crearEquipo(e) {
+            e.preventDefault();
+            
+            const equipo = {
+                nombre: document.getElementById('nombreEquipo').value,
+                descripcion: document.getElementById('descripcionEquipo').value,
+                color: document.getElementById('colorEquipo').value,
+                miembros: [],
+                creado: new Date().toISOString()
+            };
+            
+            try {
+                const response = await fetch('http://localhost:3000/api/equipos', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(equipo)
+                });
+                
+                if (response.ok) {
+                    alert('Equipo creado exitosamente');
+                    document.getElementById('formEquipo').reset();
+                    cargarDatos();
+                } else {
+                    alert('Error al crear equipo');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error al crear equipo');
+            }
+        }
+        
+        async function crearUsuario(e) {
+            e.preventDefault();
+            
+            const usuario = {
+                email: document.getElementById('emailUsuario').value,
+                nombre: document.getElementById('nombreUsuario').value,
+                password: document.getElementById('passwordUsuario').value,
+                equipoId: document.getElementById('equipoUsuario').value
+            };
+            
+            try {
+                const response = await fetch('http://localhost:3000/api/usuarios', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(usuario)
+                });
+                
+                if (response.ok) {
+                    alert('Usuario creado exitosamente');
+                    document.getElementById('formUsuario').reset();
+                    cargarDatos();
+                } else {
+                    alert('Error al crear usuario');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error al crear usuario');
+            }
+        }
+        
+        function renderizarEquipos() {
+            console.log('renderizarEquipos llamado');
+            console.log('equipos:', equipos);
+            
+            const tbody = document.getElementById('equiposList');
+            if (!tbody) {
+                console.error('No se encontró el elemento equiposList');
+                return;
+            }
+            
+            tbody.innerHTML = '';
+            
+            if (!equipos || equipos.length === 0) {
+                console.log('No hay equipos para mostrar');
+                tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: #666;">No hay equipos disponibles</td></tr>';
+                return;
+            }
+            
+            console.log(`Renderizando ${equipos.length} equipos`);
+            
+            equipos.forEach((equipo, index) => {
+                console.log(`Renderizando equipo ${index + 1}:`, equipo);
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${equipo.nombre || 'Sin nombre'}</td>
+                    <td>${equipo.descripcion || 'Sin descripción'}</td>
+                    <td>${equipo.miembros ? equipo.miembros.length : 0} miembros</td>
+                    <td>
+                        <div class="action-buttons">
+                            <button class="btn-admin btn-small" onclick="editarEquipo('${equipo._id}')">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button class="btn-admin btn-small btn-danger" onclick="eliminarEquipo('${equipo._id}')">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(row);
+                console.log(`Equipo ${index + 1} agregado al DOM`);
+            });
+            
+            console.log('Equipos renderizados:', tbody.children.length);
+        }
+        
+        function renderizarTareas() {
+            const tbody = document.getElementById('tareasList');
+            tbody.innerHTML = '';
+            
+            tareas.forEach(tarea => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${tarea.nombre}</td>
+                    <td>${tarea.responsable}</td>
+                    <td>${tarea.equipoId}</td>
+                    <td>${tarea.estado}</td>
+                    <td>${tarea.prioridad}</td>
+                    <td>${new Date(tarea.fecha).toLocaleDateString()}</td>
+                    <td>
+                        <div class="action-buttons">
+                            <button class="btn-admin btn-small" onclick="editarTarea('${tarea._id}')">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button class="btn-admin btn-small btn-danger" onclick="eliminarTarea('${tarea._id}')">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+        
+        function logout() {
+            localStorage.removeItem('adminSession');
+            window.location.href = 'index.html';
+        }
+        
+        // Funciones completas para el panel de administración
+        async function editarEquipo(id) {
+            const equipo = equipos.find(e => e._id === id);
+            if (!equipo) {
+                alert('Equipo no encontrado');
+                return;
+            }
+            
+            // Crear formulario de edición
+            const nuevoNombre = prompt('Nuevo nombre del equipo:', equipo.nombre);
+            if (!nuevoNombre) return;
+            
+            const nuevaDescripcion = prompt('Nueva descripción:', equipo.descripcion);
+            if (!nuevaDescripcion) return;
+            
+            try {
+                const response = await fetch(`http://localhost:3000/api/equipos/${id}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        nombre: nuevoNombre,
+                        descripcion: nuevaDescripcion
+                    })
+                });
+                
+                if (response.ok) {
+                    alert('Equipo actualizado correctamente');
+                    cargarDatos();
+                } else {
+                    alert('Error al actualizar equipo');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error al actualizar equipo');
+            }
+        }
+        
+        async function eliminarEquipo(id) {
+            if (!confirm('¿Estás seguro de eliminar este equipo? Esta acción no se puede deshacer.')) {
+                return;
+            }
+            
+            try {
+                const response = await fetch(`http://localhost:3000/api/equipos/${id}`, {
+                    method: 'DELETE'
+                });
+                
+                if (response.ok) {
+                    alert('Equipo eliminado correctamente');
+                    cargarDatos();
+                } else {
+                    alert('Error al eliminar equipo');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error al eliminar equipo');
+            }
+        }
+        
+        async function editarTarea(id) {
+            const tarea = tareas.find(t => t._id === id);
+            if (!tarea) {
+                alert('Tarea no encontrada');
+                return;
+            }
+            
+            // Crear formulario de edición
+            const nuevoNombre = prompt('Nuevo nombre de la tarea:', tarea.nombre);
+            if (!nuevoNombre) return;
+            
+            const nuevoResponsable = prompt('Nuevo responsable:', tarea.responsable);
+            if (!nuevoResponsable) return;
+            
+            const nuevaPrioridad = prompt('Nueva prioridad (ALTA/MEDIA/BAJA):', tarea.prioridad);
+            if (!nuevaPrioridad) return;
+            
+            try {
+                const response = await fetch(`http://localhost:3000/api/tareas/${id}?equipoId=${tarea.equipoId}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        nombre: nuevoNombre,
+                        responsable: nuevoResponsable,
+                        prioridad: nuevaPrioridad
+                    })
+                });
+                
+                if (response.ok) {
+                    alert('Tarea actualizada correctamente');
+                    cargarDatos();
+                } else {
+                    alert('Error al actualizar tarea');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error al actualizar tarea');
+            }
+        }
+        
+        async function eliminarTarea(id) {
+            if (!confirm('¿Estás seguro de eliminar esta tarea? Esta acción no se puede deshacer.')) {
+                return;
+            }
+            
+            try {
+                const response = await fetch(`http://localhost:3000/api/tareas-admin/${id}`, {
+                    method: 'DELETE'
+                });
+                
+                if (response.ok) {
+                    alert('Tarea eliminada correctamente');
+                    cargarDatos();
+                } else {
+                    alert('Error al eliminar tarea');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error al eliminar tarea');
+            }
+        }
+        
+        // Función para renderizar usuarios (nueva)
+        function renderizarUsuarios() {
+            const tbody = document.getElementById('usuariosList');
+            tbody.innerHTML = '';
+            
+            usuarios.forEach(usuario => {
+                const row = document.createElement('tr');
+                const avatarUrl = usuario.avatar || 'img/animales/gato.svg';
+                row.innerHTML = `
+                    <td>
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            <img src="${avatarUrl}" alt="Avatar" style="width: 30px; height: 30px; border-radius: 50%; object-fit: cover; border: 2px solid #e0e7ff;">
+                            ${usuario.email}
+                        </div>
+                    </td>
+                    <td>${usuario.nombre}</td>
+                    <td>${usuario.equipoId || 'Sin asignar'}</td>
+                    <td>
+                        <div class="action-buttons">
+                            <button class="btn-admin btn-small" onclick="editarUsuario('${usuario._id}')">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button class="btn-admin btn-small btn-danger" onclick="eliminarUsuario('${usuario._id}')">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+        
+        // Funciones para usuarios (nuevas)
+        async function editarUsuario(id) {
+            const usuario = usuarios.find(u => u._id === id);
+            if (!usuario) {
+                alert('Usuario no encontrado');
+                return;
+            }
+            
+            const nuevoNombre = prompt('Nuevo nombre:', usuario.nombre);
+            if (!nuevoNombre) return;
+            
+            const nuevoEmail = prompt('Nuevo email:', usuario.email);
+            if (!nuevoEmail) return;
+            
+            try {
+                const response = await fetch(`http://localhost:3000/api/usuarios/${id}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        nombre: nuevoNombre,
+                        email: nuevoEmail
+                    })
+                });
+                
+                if (response.ok) {
+                    alert('Usuario actualizado correctamente');
+                    cargarDatos();
+                } else {
+                    alert('Error al actualizar usuario');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error al actualizar usuario');
+            }
+        }
+        
+        async function eliminarUsuario(id) {
+            if (!confirm('¿Estás seguro de eliminar este usuario? Esta acción no se puede deshacer.')) {
+                return;
+            }
+            
+            try {
+                const response = await fetch(`http://localhost:3000/api/usuarios/${id}`, {
+                    method: 'DELETE'
+                });
+                
+                if (response.ok) {
+                    alert('Usuario eliminado correctamente');
+                    cargarDatos();
+                } else {
+                    alert('Error al eliminar usuario');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error al eliminar usuario');
+            }
+        }
+        
+        // Función de logout para admin
+        function logout() {
+            localStorage.removeItem('adminAuthenticated');
+            document.getElementById('adminAuthModal').style.display = 'flex';
+            document.getElementById('adminPanel').style.display = 'none';
+        }
+        
+        // Verificar autenticación al cargar
+        document.addEventListener('DOMContentLoaded', function() {
+            const isAuthenticated = localStorage.getItem('adminAuthenticated');
+            if (isAuthenticated === 'true') {
+                document.getElementById('adminAuthModal').style.display = 'none';
+                document.getElementById('adminPanel').style.display = 'block';
+                cargarDatos();
+            } else {
+                document.getElementById('adminAuthModal').style.display = 'flex';
+                document.getElementById('adminPanel').style.display = 'none';
+            }
+        });
+        
+        // Event listener para el login de admin
+        document.getElementById('btnAdminLogin').addEventListener('click', function() {
+            const username = document.getElementById('adminUsername').value;
+            const password = document.getElementById('adminPassword').value;
+            
+            // Credenciales de admin (en producción esto debería estar en el servidor)
+            const ADMIN_USERNAME = 'admin';
+            const ADMIN_PASSWORD = 'admin123';
+            
+            if (username === ADMIN_USERNAME && password === ADMIN_PASSWORD) {
+                localStorage.setItem('adminAuthenticated', 'true');
+                document.getElementById('adminAuthModal').style.display = 'none';
+                document.getElementById('adminPanel').style.display = 'block';
+                cargarDatos();
+            } else {
+                alert('Credenciales incorrectas. Usuario: admin, Contraseña: admin123');
+            }
+        });
+        
+        // Event listener para Enter en los campos de admin
+        document.getElementById('adminUsername').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                document.getElementById('btnAdminLogin').click();
+            }
+        });
+        
+        document.getElementById('adminPassword').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                document.getElementById('btnAdminLogin').click();
+            }
+        });
+    </script>
+</body>
+</html> 
