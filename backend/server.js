@@ -21,10 +21,6 @@ app.use(express.static(path.join(__dirname, '..')));
 // --- Conexión a MongoDB ---
 async function conectarMongo() {
     const client = new MongoClient(MONGO_URI.replace('<db_password>', 'Jorge450'), {
-        ssl: true,
-        sslValidate: false,
-        useNewUrlParser: true,
-        useUnifiedTopology: true,
         serverSelectionTimeoutMS: 5000,
         socketTimeoutMS: 45000,
     });
