@@ -20,18 +20,19 @@ app.use(express.static(path.join(__dirname, '..')));
 
 // --- Conexión a MongoDB ---
 async function conectarMongo() {
-    const client = new MongoClient(MONGO_URI.replace('<db_password>', 'Jorge450'), {
-        serverSelectionTimeoutMS: 5000,
-        socketTimeoutMS: 45000,
-    });
-    
     try {
+        // Intentar conectar a MongoDB Atlas
+        const client = new MongoClient(MONGO_URI.replace('<db_password>', 'Jorge450'), {
+            serverSelectionTimeoutMS: 10000,
+            socketTimeoutMS: 45000,
+        });
+        
         await client.connect();
         db = client.db(DB_NAME);
         tareasCol = db.collection(COLLECTION);
         equiposCol = db.collection(EQUIPOS_COLLECTION);
         usuariosCol = db.collection(USUARIOS_COLLECTION);
-        console.log('Conectado a MongoDB Atlas');
+        console.log('✅ Conectado a MongoDB Atlas');
         
         // Inicializar equipos después de conectar
         if (equiposCol) {
@@ -40,9 +41,33 @@ async function conectarMongo() {
             console.error('Error: equiposCol no está definido');
         }
     } catch (error) {
-        console.error('Error conectando a MongoDB:', error);
-        // En producción, podríamos usar una base de datos local o retry
-        process.exit(1);
+        console.error('❌ Error conectando a MongoDB Atlas:', error.message);
+        console.log('🔄 Intentando conectar a MongoDB local...');
+        
+        // Fallback a MongoDB local
+        try {
+            const localClient = new MongoClient('mongodb://localhost:27017');
+            await localClient.connect();
+            db = localClient.db('panel_tareas');
+            tareasCol = db.collection(COLLECTION);
+            equiposCol = db.collection(EQUIPOS_COLLECTION);
+            usuariosCol = db.collection(USUARIOS_COLLECTION);
+            console.log('✅ Conectado a MongoDB local');
+            
+            // Inicializar equipos después de conectar
+            if (equiposCol) {
+                await inicializarEquipos();
+            }
+        } catch (localError) {
+            console.error('❌ Error conectando a MongoDB local:', localError.message);
+            console.log('🚀 Iniciando sin base de datos (modo demo)');
+            
+            // Modo demo sin base de datos
+            db = null;
+            tareasCol = null;
+            equiposCol = null;
+            usuariosCol = null;
+        }
     }
 }
 conectarMongo().catch(err => {
