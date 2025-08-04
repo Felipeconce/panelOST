@@ -13,6 +13,9 @@ const COLLECTION = 'tareas';
 const EQUIPOS_COLLECTION = 'equipos';
 const USUARIOS_COLLECTION = 'usuarios';
 let db, tareasCol, equiposCol, usuariosCol;
+let equiposDemo = [];
+let usuariosDemo = [];
+let tareasDemo = [];
 
 app.use(cors());
 app.use(express.json({limit: '10mb'})); // Aumenta el límite para imágenes base64
@@ -42,33 +45,72 @@ async function conectarMongo() {
         }
     } catch (error) {
         console.error('❌ Error conectando a MongoDB Atlas:', error.message);
-        console.log('🔄 Intentando conectar a MongoDB local...');
+        console.log('🚀 Iniciando modo demo con datos en memoria');
         
-        // Fallback a MongoDB local
-        try {
-            const localClient = new MongoClient('mongodb://localhost:27017');
-            await localClient.connect();
-            db = localClient.db('panel_tareas');
-            tareasCol = db.collection(COLLECTION);
-            equiposCol = db.collection(EQUIPOS_COLLECTION);
-            usuariosCol = db.collection(USUARIOS_COLLECTION);
-            console.log('✅ Conectado a MongoDB local');
-            
-            // Inicializar equipos después de conectar
-            if (equiposCol) {
-                await inicializarEquipos();
-            }
-        } catch (localError) {
-            console.error('❌ Error conectando a MongoDB local:', localError.message);
-            console.log('🚀 Iniciando sin base de datos (modo demo)');
-            
-            // Modo demo sin base de datos
-            db = null;
-            tareasCol = null;
-            equiposCol = null;
-            usuariosCol = null;
-        }
+        // Modo demo con datos en memoria
+        db = null;
+        tareasCol = null;
+        equiposCol = null;
+        usuariosCol = null;
+        
+        // Inicializar datos de demo
+        await inicializarDatosDemo();
     }
+}
+
+// --- Datos de Demo ---
+async function inicializarDatosDemo() {
+    console.log('📊 Inicializando datos de demo...');
+    
+    // Datos de equipos en memoria
+    equiposDemo = [
+        {
+            _id: 'demo-equipo-1',
+            nombre: 'Equipo Desarrollo',
+            descripcion: 'Equipo principal de desarrollo'
+        }
+    ];
+    
+    // Datos de usuarios en memoria
+    usuariosDemo = [
+        {
+            _id: 'demo-usuario-1',
+            email: 'alvaro@empresa.com',
+            password: '123456',
+            nombre: 'Alvaro Opazo',
+            equipoId: 'demo-equipo-1'
+        },
+        {
+            _id: 'demo-usuario-2',
+            email: 'daniel@empresa.com',
+            password: '123456',
+            nombre: 'Daniel Escobar',
+            equipoId: 'demo-equipo-1'
+        },
+        {
+            _id: 'demo-usuario-3',
+            email: 'javiera@empresa.com',
+            password: '123456',
+            nombre: 'Javiera Follert',
+            equipoId: 'demo-equipo-1'
+        }
+    ];
+    
+    // Datos de tareas en memoria
+    tareasDemo = [
+        {
+            _id: 'demo-tarea-1',
+            nombre: 'Configurar base de datos',
+            responsable: 'alvaro@empresa.com',
+            fecha: '2025-08-31',
+            prioridad: 'alta',
+            estado: 'en proceso',
+            equipoId: 'demo-equipo-1',
+            comentarios: []
+        }
+    ];
+    
+    console.log('✅ Datos de demo inicializados');
 }
 conectarMongo().catch(err => {
     console.error('Error conectando a MongoDB:', err);
@@ -89,9 +131,16 @@ function validarEquipo(req, res, next) {
 // GET /api/equipos - Listar todos los equipos
 app.get('/api/equipos', async (req, res) => {
     try {
-        const equipos = await equiposCol.find({}).toArray();
-        console.log('GET /api/equipos - Equipos encontrados:', equipos.length);
-        res.json(equipos);
+        if (equiposCol) {
+            // Usar MongoDB
+            const equipos = await equiposCol.find({}).toArray();
+            console.log('GET /api/equipos - Equipos encontrados:', equipos.length);
+            res.json(equipos);
+        } else {
+            // Usar datos de demo
+            console.log('GET /api/equipos - Usando datos de demo');
+            res.json(equiposDemo);
+        }
     } catch (err) {
         console.error('Error al obtener equipos:', err);
         res.status(500).json({error: 'Error al obtener equipos'});
@@ -144,34 +193,61 @@ app.post('/api/auth/login', async (req, res) => {
     try {
         const { email, password } = req.body;
         
-        // Buscar usuario por email
-        const usuario = await usuariosCol.findOne({ email: email.toLowerCase() });
-        
-        if (!usuario) {
-            return res.status(401).json({error: 'Usuario no encontrado'});
-        }
-        
-        // Verificar contraseña (en producción usar bcrypt)
-        if (usuario.password !== password) {
-            return res.status(401).json({error: 'Contraseña incorrecta'});
-        }
-        
-        // Buscar el equipo del usuario usando el equipoId del usuario
-        const equipo = await equiposCol.findOne({ _id: new ObjectId(usuario.equipoId) });
-        
-        if (!equipo) {
-            return res.status(401).json({error: 'Usuario no asignado a ningún equipo'});
-        }
-        
-        res.json({
-            success: true,
-            usuario: {
-                email: usuario.email,
-                nombre: usuario.nombre,
-                equipoId: equipo._id,
-                equipoNombre: equipo.nombre
+        if (usuariosCol && equiposCol) {
+            // Usar MongoDB
+            const usuario = await usuariosCol.findOne({ email: email.toLowerCase() });
+            
+            if (!usuario) {
+                return res.status(401).json({error: 'Usuario no encontrado'});
             }
-        });
+            
+            if (usuario.password !== password) {
+                return res.status(401).json({error: 'Contraseña incorrecta'});
+            }
+            
+            const equipo = await equiposCol.findOne({ _id: new ObjectId(usuario.equipoId) });
+            
+            if (!equipo) {
+                return res.status(401).json({error: 'Usuario no asignado a ningún equipo'});
+            }
+            
+            res.json({
+                success: true,
+                usuario: {
+                    email: usuario.email,
+                    nombre: usuario.nombre,
+                    equipoId: equipo._id,
+                    equipoNombre: equipo.nombre
+                }
+            });
+        } else {
+            // Usar datos de demo
+            const usuario = usuariosDemo.find(u => u.email.toLowerCase() === email.toLowerCase());
+            
+            if (!usuario) {
+                return res.status(401).json({error: 'Usuario no encontrado'});
+            }
+            
+            if (usuario.password !== password) {
+                return res.status(401).json({error: 'Contraseña incorrecta'});
+            }
+            
+            const equipo = equiposDemo.find(e => e._id === usuario.equipoId);
+            
+            if (!equipo) {
+                return res.status(401).json({error: 'Usuario no asignado a ningún equipo'});
+            }
+            
+            res.json({
+                success: true,
+                usuario: {
+                    email: usuario.email,
+                    nombre: usuario.nombre,
+                    equipoId: equipo._id,
+                    equipoNombre: equipo.nombre
+                }
+            });
+        }
         
     } catch (err) {
         console.error('Error en login:', err);
