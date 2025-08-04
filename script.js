@@ -13,10 +13,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // URLs de la API
     const API_URL = process.env.NODE_ENV === 'production' 
-        ? 'https://tu-backend-url.railway.app/api/tareas'
+        ? 'https://delightful-history-production.up.railway.app/api/tareas'
         : 'http://localhost:3000/api/tareas';
     const EQUIPOS_API_URL = process.env.NODE_ENV === 'production'
-        ? 'https://tu-backend-url.railway.app/api/equipos'
+        ? 'https://delightful-history-production.up.railway.app/api/equipos'
         : 'http://localhost:3000/api/equipos';
 
     // Funciones de Notificaciones Push
