@@ -1,36 +1,19 @@
 {
   "version": 2,
-  "builds": [
-    {
-      "src": "*.html",
-      "use": "@vercel/static"
-    },
-    {
-      "src": "*.js",
-      "use": "@vercel/static"
-    },
-    {
-      "src": "*.css",
-      "use": "@vercel/static"
-    }
-  ],
+  "functions": {},
   "routes": [
     {
       "src": "/script.js",
+      "dest": "/script.js",
       "headers": {
         "Content-Type": "application/javascript"
       }
     },
     {
       "src": "/Style.css",
+      "dest": "/Style.css",
       "headers": {
         "Content-Type": "text/css"
-      }
-    },
-    {
-      "src": "/sw.js",
-      "headers": {
-        "Content-Type": "application/javascript"
       }
     }
   ]
