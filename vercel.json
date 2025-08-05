@@ -6,20 +6,10 @@
       "use": "@vercel/static"
     }
   ],
-  "routes": [
+  "rewrites": [
     {
-      "src": "/script.js",
-      "headers": {
-        "Cache-Control": "no-cache, no-store, must-revalidate",
-        "Content-Type": "application/javascript"
-      }
-    },
-    {
-      "src": "/Style.css",
-      "headers": {
-        "Cache-Control": "no-cache, no-store, must-revalidate",
-        "Content-Type": "text/css"
-      }
+      "source": "/(.*)",
+      "destination": "/index.html"
     }
   ]
 } 
