@@ -575,7 +575,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         
         try {
             // Obtener usuarios del equipo
-            const responseUsuarios = await fetch('http://localhost:3000/api/usuarios');
+            const responseUsuarios = await fetch(USUARIOS_API_URL);
             const todosUsuarios = await responseUsuarios.json();
             
             // Filtrar usuarios que pertenecen a este equipo
@@ -663,7 +663,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
             
             // Obtener usuarios del equipo
-            const responseUsuarios = await fetch('http://localhost:3000/api/usuarios');
+            const responseUsuarios = await fetch(USUARIOS_API_URL);
             const todosUsuarios = await responseUsuarios.json();
             
             // Filtrar usuarios que pertenecen a este equipo
@@ -1449,7 +1449,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         (async () => {
             try {
                 // Cargar usuarios para los avatares
-                const responseUsuarios = await fetch('http://localhost:3000/api/usuarios');
+                const responseUsuarios = await fetch(USUARIOS_API_URL);
                 usuarios = await responseUsuarios.json();
                 console.log('Usuarios cargados en sesión restaurada:', usuarios.length);
                 
