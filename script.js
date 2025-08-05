@@ -12,12 +12,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     let notificationSubscription = null;
 
     // URLs de la API
-    const API_URL = process.env.NODE_ENV === 'production' 
-        ? 'https://delightful-history-production.up.railway.app/api/tareas'
-        : 'http://localhost:3000/api/tareas';
-    const EQUIPOS_API_URL = process.env.NODE_ENV === 'production'
-        ? 'https://delightful-history-production.up.railway.app/api/equipos'
-        : 'http://localhost:3000/api/equipos';
+    const BASE_URL = window.location.hostname === 'localhost' 
+        ? 'http://localhost:3000'
+        : 'https://delightful-history-production.up.railway.app';
+    const API_URL = `${BASE_URL}/api/tareas`;
+    const EQUIPOS_API_URL = `${BASE_URL}/api/equipos`;
+    const AUTH_API_URL = `${BASE_URL}/api/auth`;
+    const USUARIOS_API_URL = `${BASE_URL}/api/usuarios`;
 
     // Funciones de Notificaciones Push
     async function initializeNotifications() {
@@ -79,7 +80,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             console.log('Service Worker registrado:', registration);
 
             // Obtener clave pública VAPID del servidor
-            const vapidResponse = await fetch('http://localhost:3000/api/notifications/vapid-public-key');
+            const vapidResponse = await fetch(`${BASE_URL}/api/notifications/vapid-public-key`);
             const vapidData = await vapidResponse.json();
             
             // Suscribirse a notificaciones push
@@ -92,7 +93,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             console.log('Suscrito a notificaciones push:', subscription);
 
             // Enviar suscripción al servidor
-            await fetch('http://localhost:3000/api/notifications/subscribe', {
+            await fetch(`${BASE_URL}/api/notifications/subscribe`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
@@ -190,7 +191,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         
         try {
             console.log('Making login request...');
-            const response = await fetch('http://localhost:3000/api/auth/login', {
+            const response = await fetch(`${AUTH_API_URL}/login`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
@@ -235,7 +236,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 
                 // Cargar usuarios para los avatares
                 try {
-                    const responseUsuarios = await fetch('http://localhost:3000/api/usuarios');
+                    const responseUsuarios = await fetch(USUARIOS_API_URL);
                     usuarios = await responseUsuarios.json();
                     console.log('Usuarios cargados:', usuarios.length);
                 } catch (error) {
