@@ -593,13 +593,32 @@ document.addEventListener('DOMContentLoaded', async () => {
                 progressCards.appendChild(cardTodos);
             }
             
-            // Mapeo de avatares SVG inline por usuario - versión simplificada
+            // Función para generar avatar con iniciales
+            function generarAvatarConIniciales(nombre, color) {
+                const iniciales = nombre.split(' ').map(n => n[0]).join('').toUpperCase();
+                const svg = `
+                    <svg width="50" height="50" viewBox="0 0 50 50" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <linearGradient id="grad-${color}" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" style="stop-color:${color};stop-opacity:1" />
+                                <stop offset="100%" style="stop-color:${color}dd;stop-opacity:1" />
+                            </linearGradient>
+                        </defs>
+                        <circle cx="25" cy="25" r="20" fill="url(#grad-${color})" stroke="${color}aa" stroke-width="2"/>
+                        <text x="25" y="30" font-family="Arial, sans-serif" font-size="16" font-weight="bold" 
+                              text-anchor="middle" fill="white">${iniciales}</text>
+                    </svg>
+                `;
+                return 'data:image/svg+xml;base64,' + btoa(svg);
+            }
+
+            // Mapeo de avatares con iniciales y colores personalizados
             const avataresUsuarios = {
-                'Daniel Escobar': 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTAiIGhlaWdodD0iNTAiIHZpZXdCb3g9IjAgMCA1MCA1MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyNSIgY3k9IjI1IiByPSIyMCIgZmlsbD0iI0ZGNkI2QiIvPjxjaXJjbGUgY3g9IjIwIiBjeT0iMjAiIHI9IjIiIGZpbGw9ImJsYWNrIi8+PGNpcmNsZSBjeD0iMzAiIGN5PSIyMCIgcj0iMiIgZmlsbD0iYmxhY2siLz48cGF0aCBkPSJNMjAgMzBRMjUgMzUgMzAgMzAiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0ibm9uZSIvPjwvc3ZnPg==',
-                'Javiera Follert': 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTAiIGhlaWdodD0iNTAiIHZpZXdCb3g9IjAgMCA1MCA1MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyNSIgY3k9IjI1IiByPSIyMCIgZmlsbD0iIzQyQzNGQSIvPjxjaXJjbGUgY3g9IjIwIiBjeT0iMjAiIHI9IjIiIGZpbGw9ImJsYWNrIi8+PGNpcmNsZSBjeD0iMzAiIGN5PSIyMCIgcj0iMiIgZmlsbD0iYmxhY2siLz48cGF0aCBkPSJNMjAgMzBRMjUgMzUgMzAgMzAiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0ibm9uZSIvPjwvc3ZnPg==',
-                'Juan Felipe Peña': 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTAiIGhlaWdodD0iNTAiIHZpZXdCb3g9IjAgMCA1MCA1MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyNSIgY3k9IjI1IiByPSIyMCIgZmlsbD0iI0ZGRDcwMCIvPjxjaXJjbGUgY3g9IjIwIiBjeT0iMjAiIHI9IjIiIGZpbGw9ImJsYWNrIi8+PGNpcmNsZSBjeD0iMzAiIGN5PSIyMCIgcj0iMiIgZmlsbD0iYmxhY2siLz48cGF0aCBkPSJNMjAgMzBRMjUgMzUgMzAgMzAiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0ibm9uZSIvPjwvc3ZnPg==',
-                'Alvaro Opazo': 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTAiIGhlaWdodD0iNTAiIHZpZXdCb3g9IjAgMCA1MCA1MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyNSIgY3k9IjI1IiByPSIyMCIgZmlsbD0iIzAwMDAwMCIvPjxjaXJjbGUgY3g9IjIwIiBjeT0iMjAiIHI9IjIiIGZpbGw9IndoaXRlIi8+PGNpcmNsZSBjeD0iMzAiIGN5PSIyMCIgcj0iMiIgZmlsbD0id2hpdGUiLz48cGF0aCBkPSJNMjAgMzBRMjUgMzUgMzAgMzAiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0ibm9uZSIvPjwvc3ZnPg==',
-                'Rocío Fernández': 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTAiIGhlaWdodD0iNTAiIHZpZXdCb3g9IjAgMCA1MCA1MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyNSIgY3k9IjI1IiByPSIyMCIgZmlsbD0iI0ZGRDcwMCIvPjxjaXJjbGUgY3g9IjIwIiBjeT0iMjAiIHI9IjIiIGZpbGw9ImJsYWNrIi8+PGNpcmNsZSBjeD0iMzAiIGN5PSIyMCIgcj0iMiIgZmlsbD0iYmxhY2siLz48cGF0aCBkPSJNMjAgMzBRMjUgMzUgMzAgMzAiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0ibm9uZSIvPjwvc3ZnPg=='
+                'Daniel Escobar': generarAvatarConIniciales('Daniel Escobar', '#FF6B6B'),
+                'Javiera Follert': generarAvatarConIniciales('Javiera Follert', '#42C3FA'),
+                'Juan Felipe Peña': generarAvatarConIniciales('Juan Felipe Peña', '#FFD700'),
+                'Alvaro Opazo': generarAvatarConIniciales('Alvaro Opazo', '#2C3E50'),
+                'Rocío Fernández': generarAvatarConIniciales('Rocío Fernández', '#E74C3C')
             };
             
             console.log('Generando contadores con avatares SVG inline');
@@ -931,35 +950,49 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // Función para obtener avatar del responsable
     function obtenerAvatarResponsable(responsable) {
-        // Mapeo de avatares SVG inline por usuario - versión simplificada
-        const avataresUsuarios = {
-            'Daniel Escobar': 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTAiIGhlaWdodD0iNTAiIHZpZXdCb3g9IjAgMCA1MCA1MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyNSIgY3k9IjI1IiByPSIyMCIgZmlsbD0iI0ZGNkI2QiIvPjxjaXJjbGUgY3g9IjIwIiBjeT0iMjAiIHI9IjIiIGZpbGw9ImJsYWNrIi8+PGNpcmNsZSBjeD0iMzAiIGN5PSIyMCIgcj0iMiIgZmlsbD0iYmxhY2siLz48cGF0aCBkPSJNMjAgMzBRMjUgMzUgMzAgMzAiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0ibm9uZSIvPjwvc3ZnPg==',
-            'Javiera Follert': 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTAiIGhlaWdodD0iNTAiIHZpZXdCb3g9IjAgMCA1MCA1MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyNSIgY3k9IjI1IiByPSIyMCIgZmlsbD0iIzQyQzNGQSIvPjxjaXJjbGUgY3g9IjIwIiBjeT0iMjAiIHI9IjIiIGZpbGw9ImJsYWNrIi8+PGNpcmNsZSBjeD0iMzAiIGN5PSIyMCIgcj0iMiIgZmlsbD0iYmxhY2siLz48cGF0aCBkPSJNMjAgMzBRMjUgMzUgMzAgMzAiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0ibm9uZSIvPjwvc3ZnPg==',
-            'Juan Felipe Peña': 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTAiIGhlaWdodD0iNTAiIHZpZXdCb3g9IjAgMCA1MCA1MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyNSIgY3k9IjI1IiByPSIyMCIgZmlsbD0iI0ZGRDcwMCIvPjxjaXJjbGUgY3g9IjIwIiBjeT0iMjAiIHI9IjIiIGZpbGw9ImJsYWNrIi8+PGNpcmNsZSBjeD0iMzAiIGN5PSIyMCIgcj0iMiIgZmlsbD0iYmxhY2siLz48cGF0aCBkPSJNMjAgMzBRMjUgMzUgMzAgMzAiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0ibm9uZSIvPjwvc3ZnPg==',
-            'Alvaro Opazo': 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTAiIGhlaWdodD0iNTAiIHZpZXdCb3g9IjAgMCA1MCA1MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyNSIgY3k9IjI1IiByPSIyMCIgZmlsbD0iIzAwMDAwMCIvPjxjaXJjbGUgY3g9IjIwIiBjeT0iMjAiIHI9IjIiIGZpbGw9IndoaXRlIi8+PGNpcmNsZSBjeD0iMzAiIGN5PSIyMCIgcj0iMiIgZmlsbD0id2hpdGUiLz48cGF0aCBkPSJNMjAgMzBRMjUgMzUgMzAgMzAiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0ibm9uZSIvPjwvc3ZnPg==',
-            'Rocío Fernández': 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNTAiIGhlaWdodD0iNTAiIHZpZXdCb3g9IjAgMCA1MCA1MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48Y2lyY2xlIGN4PSIyNSIgY3k9IjI1IiByPSIyMCIgZmlsbD0iI0ZGRDcwMCIvPjxjaXJjbGUgY3g9IjIwIiBjeT0iMjAiIHI9IjIiIGZpbGw9ImJsYWNrIi8+PGNpcmNsZSBjeD0iMzAiIGN5PSIyMCIgcj0iMiIgZmlsbD0iYmxhY2siLz48cGF0aCBkPSJNMjAgMzBRMjUgMzUgMzAgMzAiIHN0cm9rZT0iYmxhY2siIHN0cm9rZS13aWR0aD0iMiIgZmlsbD0ibm9uZSIvPjwvc3ZnPg=='
+        // Función para generar avatar con iniciales
+        function generarAvatarConIniciales(nombre, color) {
+            const iniciales = nombre.split(' ').map(n => n[0]).join('').toUpperCase();
+            const svg = `
+                <svg width="50" height="50" viewBox="0 0 50 50" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <linearGradient id="grad-${color}" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" style="stop-color:${color};stop-opacity:1" />
+                            <stop offset="100%" style="stop-color:${color}dd;stop-opacity:1" />
+                        </linearGradient>
+                    </defs>
+                    <circle cx="25" cy="25" r="20" fill="url(#grad-${color})" stroke="${color}aa" stroke-width="2"/>
+                    <text x="25" y="30" font-family="Arial, sans-serif" font-size="16" font-weight="bold" 
+                          text-anchor="middle" fill="white">${iniciales}</text>
+                </svg>
+            `;
+            return 'data:image/svg+xml;base64,' + btoa(svg);
+        }
+
+        // Mapeo de colores por usuario
+        const coloresUsuarios = {
+            'daniel@empresa.com': '#FF6B6B',
+            'javiera@empresa.com': '#42C3FA',
+            'juan@empresa.com': '#FFD700',
+            'alvaro@empresa.com': '#2C3E50',
+            'rocio@empresa.com': '#E74C3C'
         };
         
         console.log('Obteniendo avatar para:', responsable);
-        console.log('Avatar encontrado:', avataresUsuarios[responsable] ? 'SÍ' : 'NO');
         
-        // Primero intentar obtener el avatar del usuario desde la base de datos
-        if (usuarios && usuarios.length > 0) {
-            const usuario = usuarios.find(u => u.nombre === responsable || u.email === responsable);
-            console.log('Usuario encontrado:', usuario ? usuario.nombre : 'NO');
-            if (usuario && usuario.avatar) {
-                console.log('Avatar de BD:', usuario.avatar);
-                // Si el avatar de la BD es una ruta de archivo, usar el mapeo inline
-                if (usuario.avatar.includes('.svg') || usuario.avatar.includes('.png')) {
-                    console.log('Usando avatar inline en lugar de ruta de archivo');
-                    return avataresUsuarios[usuario.nombre] || avataresUsuarios['Daniel Escobar'];
-                }
-                return usuario.avatar;
-            }
+        // Buscar el usuario por email para obtener el nombre
+        const usuario = usuarios.find(u => u.nombre === responsable || u.email === responsable);
+        if (usuario) {
+            const color = coloresUsuarios[usuario.email] || '#95A5A6';
+            console.log('Generando avatar para:', usuario.nombre, 'con color:', color);
+            return generarAvatarConIniciales(usuario.nombre, color);
         }
         
-        // Usar el mapeo de avatares inline
-        return avataresUsuarios[responsable] || avataresUsuarios['Daniel Escobar'];
+        // Fallback para usuarios no encontrados
+        const color = coloresUsuarios[responsable] || '#95A5A6';
+        const nombreFallback = responsable.includes('@') ? responsable.split('@')[0] : responsable;
+        console.log('Usando fallback para:', nombreFallback, 'con color:', color);
+        return generarAvatarConIniciales(nombreFallback, color);
     }
 
     // Función para actualizar contadores de columnas
