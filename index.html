@@ -7,7 +7,7 @@
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
     <title>OnlineTask - Panel de Tareas Multi-Equipo</title>
-    <link rel="stylesheet" href="Style.css">
+    <link rel="stylesheet" href="Style.css?v=19">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/web-push@8.0.0/lib/web-push.min.js"></script>
 </head>
@@ -48,7 +48,7 @@
     <div id="app" style="display: none;">
         <header class="app-header">
             <div class="header-top">
-                <h1>OnlineTask</h1>
+        <h1>OnlineTask</h1>
                 <div class="header-user-info">
                     <div class="equipo-selector" style="display: none;">
                         <button id="btn-cambiar-equipo" class="btn-equipo">
@@ -72,7 +72,7 @@
             <div class="progress-cards">
                 <div class="progress-card" data-responsable="todos">
                     <div class="card-header">
-                        <i class="fas fa-users"></i>
+                    <i class="fas fa-users"></i>
                         <span>Todos</span>
                     </div>
                     <div class="progress-info">
@@ -153,8 +153,8 @@
                         <span class="progress-percentage">0%</span>
                     </div>
                 </div>
-            </div>
-            
+        </div>
+
             <div class="header-actions">
                 <div class="search-input-container">
                     <i class="fas fa-search"></i>
@@ -164,15 +164,15 @@
                     <select id="responsableFiltro" aria-label="Filtrar por responsable">
                         <option value="">Responsable: Todos</option>
                         <!-- Los responsables se cargarán dinámicamente -->
-                    </select>
+                </select>
                 </div>
                 <div class="filter-container">
                     <select id="prioridadFiltro" aria-label="Filtrar por prioridad">
                         <option value="">Prioridad: Todas</option>
-                        <option value="alta">Alta</option>
-                        <option value="media">Media</option>
-                        <option value="baja">Baja</option>
-                    </select>
+                    <option value="alta">Alta</option>
+                    <option value="media">Media</option>
+                    <option value="baja">Baja</option>
+                </select>
                 </div>
             </div>
         </header>
@@ -282,36 +282,36 @@
             
             <!-- Modo Edición -->
             <div id="modo-edicion" class="modo-edicion">
-                <form id="formTarea">
-                    <div id="mensajeError" class="mensaje-error" style="display: none;"></div>
+            <form id="formTarea">
+                <div id="mensajeError" class="mensaje-error" style="display: none;"></div>
                     
                     <div class="form-row">
-                        <label>Nombre de la tarea:</label>
-                        <input type="text" id="nombreTarea" required>
+                <label>Nombre de la tarea:</label>
+                <input type="text" id="nombreTarea" required>
                     </div>
                     
                     <div class="form-row-half">
-                        <label>Responsable:</label>
-                        <select id="responsableTarea" required>
+                <label>Responsable:</label>
+                <select id="responsableTarea" required>
                             <!-- Los responsables se cargarán dinámicamente según el equipo -->
-                        </select>
+                </select>
                     </div>
                     
                     <div class="form-row-half">
-                        <label>Fecha:</label>
-                        <input type="date" id="fechaTarea" required>
+                <label>Fecha:</label>
+                <input type="date" id="fechaTarea" required>
                     </div>
                     
                     <div class="form-row-half">
-                        <label>Prioridad:</label>
-                        <select id="prioridadTarea">
-                            <option value="alta">Alta</option>
-                            <option value="media">Media</option>
-                            <option value="baja">Baja</option>
-                        </select>
+                <label>Prioridad:</label>
+                <select id="prioridadTarea">
+                    <option value="alta">Alta</option>
+                    <option value="media">Media</option>
+                    <option value="baja">Baja</option>
+                </select>
                     </div>
                     <div class="form-row">
-                        <label>Comentarios:</label>
+                <label>Comentarios:</label>
                         <textarea id="comentariosTarea" rows="3" placeholder="Agrega comentarios o notas..."></textarea>
                     </div>
                     
@@ -320,8 +320,8 @@
                             <i class="fas fa-save"></i> Guardar
                         </button>
                     </div>
-                </form>
-            </div>
+            </form>
+        </div>
         </div>
     </div>
 

@@ -8,28 +8,43 @@
     --border-main: var(--black);
 }
 body {
-    background-color: var(--bg-main);
+    margin: 0;
+    padding: 0;
+    font-family: 'Poppins', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background-color: #f0f2f5; /* Fallback color */
+    background-image: linear-gradient(180deg, #f4f6f9 0%, #e9edf2 100%);
     color: var(--text-main);
+    overflow-x: hidden;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
 }
 .app-container {
-    background-color: var(--bg-main);
-    color: var(--text-main);
-    border: 1px solid var(--border-main);
-    box-shadow: none;
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 0 30px;
+    max-width: 1400px;
     width: 100%;
     box-sizing: border-box;
+    padding: 20px 30px 40px 30px;
+    margin: 20px auto;
+    background: transparent;
+    border-radius: 24px;
+    box-shadow: none; 
+    transition: box-shadow 0.3s;
     display: flex;
     flex-direction: column;
     align-items: center;
-    min-height: 100vh;
-    justify-content: flex-start;
+    /* overflow-x: auto; ELIMINADO para evitar conflicto de scroll */
 }
 .app-header h1 {
+    font-size: 44px;
     color: var(--electric-blue);
     font-weight: bold;
+    letter-spacing: 2px;
+    margin-bottom: 20px; /* Espacio debajo del título */
+    text-align: center;
+    white-space: nowrap;
+    align-items: center;
+    margin-left: auto;
+    margin-right: auto;
 }
 .header-actions input {
     background-color: var(--white);
@@ -90,18 +105,6 @@ body {
         --input-text: #22223b;
         --modal-border: #e0e0e0;
     }
-}
-
-body {
-    margin: 0;
-    padding: 0;
-    font-family: 'Poppins', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    background-color: var(--bg-dark);
-    color: var(--text-primary);
-    overflow-x: hidden;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
 }
 
 /* password-screen styling */
@@ -220,10 +223,10 @@ body {
     width: 100%;
     box-sizing: border-box;
     padding: 20px 30px 40px 30px;
-    margin: 0 auto;
-    background: #fff;
+    margin: 20px auto;
+    background: transparent;
     border-radius: 24px;
-    box-shadow: 0 8px 30px 0 rgba(2,66,171,0.15); 
+    box-shadow: none; 
     transition: box-shadow 0.3s;
     display: flex;
     flex-direction: column;
@@ -233,12 +236,15 @@ body {
 
 .app-container h1 {
     font-size: 44px;
-    color: #0242AB;
-    font-weight: 700;
+    color: var(--electric-blue);
+    font-weight: bold;
     letter-spacing: 2px;
     margin-bottom: 20px; /* Espacio debajo del título */
     text-align: center;
     white-space: nowrap;
+    align-items: center;
+    margin-left: auto;
+    margin-right: auto;
 }
 
 /* --- Encabezado --- */
@@ -560,9 +566,9 @@ body {
 .tasks-board {
     width: 100%;
     /* overflow-x: auto; ELIMINADO para forzar el ajuste */
-    background-color: #ffffff;
+    background-color: transparent;
     border-radius: 12px;
-    box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+    box-shadow: none;
     margin-bottom: 20px;
 }
 
@@ -574,7 +580,7 @@ body {
     overflow-x: auto;
     min-height: 500px;
     justify-content: center;
-    max-width: 900px;
+    max-width: 1100px;
     width: 100%;
     margin-left: auto;
     margin-right: auto;
@@ -587,7 +593,7 @@ body {
     max-width: 300px;
     background-color: var(--bg-light);
     border-radius: 8px;
-    box-shadow: 0 3px 15px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 3px 15px rgba(0, 0, 0, 0.05);
     display: flex;
     flex-direction: column;
     max-height: 75vh;
@@ -688,7 +694,7 @@ body {
     background: white;
     border-radius: 8px;
     padding: 10px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.07);
     border-left: 4px solid var(--primary);
     cursor: pointer;
     transition: all 0.3s ease;
@@ -2323,7 +2329,7 @@ body {
     margin-left: 8px;
     margin-right: 0;
     appearance: none;
-    background-image: url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%23007bff%22%20d%3D%22M287%2C197.359L146.2%2C56.659L5.4%2C197.359c-7.9%2C7.9-20.6%2C7.9-28.5%2C0c-7.9-7.9-7.9-20.7%2C0-28.5l141.6-141.6c7.9-7.9%2C20.6-7.9%2C28.5%2C0l141.6%2C141.6C295.1%2C176.659%2C295.1%2C189.459%2C287%2C197.359z%22%2F%3E%3C%2Fsvg%3E');
+    background-image: url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%230242AB%22%20d%3D%22M287%2C197.359L146.2%2C56.659L5.4%2C197.359c-7.9%2C7.9-20.6%2C7.9-28.5%2C0c-7.9-7.9-7.9-20.7%2C0-28.5l141.6-141.6c7.9-7.9%2C20.6-7.9%2C28.5%2C0l141.6%2C141.6C295.1%2C176.659%2C295.1%2C189.459%2C287%2C197.359z%22%2F%3E%3C%2Fsvg%3E');
     background-repeat: no-repeat;
     background-position: right 12px center;
     background-size: 12px;
