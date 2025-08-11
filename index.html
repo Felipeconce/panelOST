@@ -7,8 +7,9 @@
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
     <title>OnlineTask - Panel de Tareas Multi-Equipo</title>
-    <link rel="stylesheet" href="Style.css?v=20">
+    <link rel="stylesheet" href="Style.css?v=22">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/web-push@8.0.0/lib/web-push.min.js"></script>
 </head>
 <body>
@@ -72,7 +73,7 @@
             <div class="progress-cards" id="progress-cards-container">
                 <div class="progress-card" data-responsable="todos">
                     <div class="card-header">
-                    <i class="fas fa-users"></i>
+                        <div class="avatar-placeholder">T</div>
                         <span>Todos</span>
                     </div>
                     <div class="progress-info">
@@ -161,13 +162,13 @@
                     <input type="text" id="busquedaInput" placeholder="Buscar tarea..." aria-label="Buscar tarea">
                 </div>
                 <div class="filter-container">
-                    <select id="responsableFiltro" aria-label="Filtrar por responsable">
+                    <select id="responsableFilter" aria-label="Filtrar por responsable">
                         <option value="">Responsable: Todos</option>
                         <!-- Los responsables se cargarán dinámicamente -->
-                </select>
+                    </select>
                 </div>
                 <div class="filter-container">
-                    <select id="prioridadFiltro" aria-label="Filtrar por prioridad">
+                    <select id="prioridadFilter" aria-label="Filtrar por prioridad">
                         <option value="">Prioridad: Todas</option>
                     <option value="alta">Alta</option>
                     <option value="media">Media</option>
@@ -283,6 +284,7 @@
             <!-- Modo Edición -->
             <div id="modo-edicion" class="modo-edicion">
             <form id="formTarea">
+                <input type="hidden" id="idTarea">
                 <div id="mensajeError" class="mensaje-error" style="display: none;"></div>
                     
                     <div class="form-row">
@@ -325,6 +327,6 @@
         </div>
     </div>
 
-    <script src="script.js?v=18"></script>
+    <script src="script.js?v=22"></script>
 </body>
 </html>

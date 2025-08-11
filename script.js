@@ -157,7 +157,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const cerrarModal = document.getElementById('cerrarModal');
     const formTarea = document.getElementById('formTarea');
     const busquedaInput = document.getElementById('busquedaInput');
-    const prioridadFiltro = document.getElementById('prioridadFiltro');
+    const prioridadFilter = document.getElementById('prioridadFilter');
     const btnCerrarSesion = document.getElementById('btn-cerrar-sesion');
     const usuarioActualSpan = document.getElementById('usuario-actual');
     const responsableFiltro = document.getElementById('responsableFiltro');
@@ -462,7 +462,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Función para actualizar responsables
     function actualizarResponsables(miembros) {
         const responsableSelect = document.getElementById('responsableTarea');
-        const responsableFiltroSelect = document.getElementById('responsableFiltro');
+        const responsableFiltroSelect = document.getElementById('responsableFilter');
         
         if (!responsableSelect) {
             console.error('Elemento responsableTarea no encontrado');
@@ -470,7 +470,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
         
         if (!responsableFiltroSelect) {
-            console.error('Elemento responsableFiltro no encontrado');
+            console.error('Elemento responsableFilter no encontrado');
             return;
         }
         
@@ -873,9 +873,21 @@ document.addEventListener('DOMContentLoaded', async () => {
         } else {
             document.getElementById('no-tasks-message').style.display = 'none';
 
+            let taskCounters = {
+                pendiente: 0,
+                proceso: 0,
+                completada: 0
+            };
+
             tareas.forEach((tarea) => {
                 const taskCard = crearTarjetaTarea(tarea);
                 
+                // Agregar clase para colores intercalados
+                if (taskCounters[tarea.estado] % 2 !== 0) {
+                    taskCard.classList.add('odd');
+                }
+                taskCounters[tarea.estado]++;
+
                 // Agregar la tarjeta a la columna correspondiente
                 const columnId = `column-${tarea.estado}`;
                 const column = document.getElementById(columnId);
@@ -1300,11 +1312,30 @@ document.addEventListener('DOMContentLoaded', async () => {
     async function handleDrop(e) {
         e.preventDefault();
         const column = e.target.closest('.column-content');
+        if (!column) return;
+        
         column.classList.remove('drag-over');
         
         const taskId = e.dataTransfer.getData('text/plain');
         const newEstado = column.id.replace('column-', '');
         
+        // --- INICIO: Lógica de Confeti ---
+        const taskElement = document.querySelector(`[data-id='${taskId}']`);
+        const oldEstado = taskElement ? taskElement.dataset.estado : null;
+
+        if (newEstado === 'completada' && oldEstado !== 'completada') {
+            const rect = column.getBoundingClientRect();
+            const x = (e.clientX - rect.left) / rect.width;
+            const y = (e.clientY - rect.top) / rect.height;
+            
+            confetti({
+                particleCount: 100,
+                spread: 70,
+                origin: { x, y }
+            });
+        }
+        // --- FIN: Lógica de Confeti ---
+
         // Actualizar el estado de la tarea
         await setTaskStatus(taskId, newEstado);
         
@@ -1429,16 +1460,17 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
     }
     
-    if (responsableFiltro) {
-        responsableFiltro.addEventListener('change', async () => {
-            responsableFiltroGlobal = responsableFiltro.value;
+    const responsableFilter = document.getElementById('responsableFilter');
+    if (responsableFilter) {
+        responsableFilter.addEventListener('change', async () => {
+            responsableFiltroGlobal = responsableFilter.value;
             await renderizarTareas(busquedaInput.value, responsableFiltroGlobal, prioridadFiltroGlobal);
         });
     }
     
-    if (prioridadFiltro) {
-        prioridadFiltro.addEventListener('change', async () => {
-            prioridadFiltroGlobal = prioridadFiltro.value;
+    if (prioridadFilter) {
+        prioridadFilter.addEventListener('change', async () => {
+            prioridadFiltroGlobal = prioridadFilter.value;
             await renderizarTareas(busquedaInput.value, responsableFiltroGlobal, prioridadFiltroGlobal);
         });
     }
